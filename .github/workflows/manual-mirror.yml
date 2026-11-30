@@ -1,7 +1,12 @@
 name: Manual protected mirror
+run-name: RepoVault ${{ inputs.request_id || 'manual' }}
 on:
   workflow_dispatch:
     inputs:
+      request_id:
+        description: "RepoVault correlation ID (leave empty for manual runs)"
+        type: string
+        default: ""
       source:
         description: "Public upstream OWNER/REPO"
         required: true
@@ -50,11 +55,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
           TARGET: ${{ inputs.target }}
+          SOURCE: ${{ inputs.source }}
+          REQUEST_ID: ${{ inputs.request_id }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "$GH_TOKEN"
           gh api "repos/OpenSource-Vault/$TARGET" | jq -e '.private == true and .fork == false and .archived == false and (.owner.login | ascii_downcase) == "opensource-vault"' >/dev/null
+          if [[ -n "$REQUEST_ID" ]]; then
+            [[ "$REQUEST_ID" =~ ^[0-9a-f-]{36}$ ]]
+            [[ "$SOURCE" == "${SOURCE,,}" ]]
+            stem=${SOURCE/\//-}
+            suffix=$(printf '%s' "$SOURCE" | sha256sum | cut -c1-16)
+            [[ "$TARGET" == "mirror-${stem:0:70}-$suffix" ]]
+            gh api "repos/OpenSource-Vault/$TARGET" | jq -e --arg marker "RepoVault source: $SOURCE" '.description == $marker' >/dev/null
+          fi
           gh api "repos/OpenSource-Vault/$TARGET/actions/permissions" | jq -e '.enabled == false' >/dev/null
           gh auth setup-git --hostname github.com
           python3 scripts/publish.py "$RUNNER_TEMP/snapshot.git" "https://github.com/OpenSource-Vault/$TARGET.git"

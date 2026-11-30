@@ -1,0 +1,52 @@
+name: Verify independent mirror recovery
+run-name: RepoVault recovery check
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Canonical public owner/repo (lowercase)"
+        required: true
+        type: string
+      target:
+        description: "Existing independent private mirror name"
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: vault-recovery-check
+  cancel-in-progress: false
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - name: Check exact private mirror identity
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+          SOURCE: ${{ inputs.source }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE" =~ ^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_.-]{1,100}$ ]]
+          [[ "${SOURCE#*/}" != "." && "${SOURCE#*/}" != ".." ]]
+          stem=${SOURCE/\//-}
+          suffix=$(printf '%s' "$SOURCE" | sha256sum | cut -c1-16)
+          [[ "$TARGET" == "mirror-${stem:0:70}-$suffix" ]]
+          [[ "$SOURCE" != "opensource-vault/$TARGET" ]]
+          gh api "repos/OpenSource-Vault/$TARGET" | jq -e --arg marker "RepoVault source: $SOURCE" --arg full "opensource-vault/$TARGET" '.private == true and .fork == false and .archived == false and .disabled == false and (.full_name | ascii_downcase) == $full and .description == $marker' >/dev/null
+          gh api "repos/OpenSource-Vault/$TARGET/actions/permissions" | jq -e '.enabled == false' >/dev/null
+          gh auth setup-git --hostname github.com
+          git -c protocol.file.allow=never clone --mirror -- "https://github.com/OpenSource-Vault/$TARGET.git" "$RUNNER_TEMP/recovery.git"
+      - name: Verify Git objects and branch/tag refs offline
+        run: |
+          set -euo pipefail
+          git -C "$RUNNER_TEMP/recovery.git" fsck --full
+          git -C "$RUNNER_TEMP/recovery.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags > "$RUNNER_TEMP/recovery-refs"
+          test -s "$RUNNER_TEMP/recovery-refs"
+          git -C "$RUNNER_TEMP/recovery.git" remote remove origin
+          git -C "$RUNNER_TEMP/recovery.git" fsck --full
+          git -C "$RUNNER_TEMP/recovery.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags | cmp - "$RUNNER_TEMP/recovery-refs"
+          echo "Private mirror restored without upstream; verified $(wc -l < "$RUNNER_TEMP/recovery-refs") branch/tag refs." >> "$GITHUB_STEP_SUMMARY"

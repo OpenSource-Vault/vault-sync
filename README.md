@@ -98,10 +98,15 @@ python3 -m unittest discover -s tests -v
 
 ## 相关项目
 
-[RepoVault](https://github.com/OpenSource-Vault/repovault) — 管理入口 · [OpenSource Index](https://github.com/OpenSource-Vault/opensource-index) — 项目索引。
+[RepoVault](https://github.com/OpenSource-Vault/repovault) — 管理入口 · [OpenSource Index](https://github.com/OpenSource-Vault/opensource-index) — 计划中的独立业务档案与恢复索引（v1.0.0 接入，尚未同步）。
 
 仅备份有权复制的资源，保留原作者与许可证，不运行上游代码，不擅自启用付费服务。
 
 ## v0.9.0-dev 持久化发行归档
 
 新增 [私有 Release 归档](docs/REMOTE-ARCHIVE.md) 工作流、草稿上传与服务器 SHA-256 校验、离线恢复、Git LFS 本地对象清点与哈希核验。真实远程附件上传和恢复尚未验收；LFS 云端传输未开启。v0.7.0 正式 Git 镜像已真实验收。
+
+
+## v1.0.0 与 OpenSource Index 协作
+
+Vault Sync 保持 Git 对象与实际发行附件的执行和持久保存职责；不将文件实体或凭据复制到 Index。后续输出可验证的版本、附件身份、SHA-256、目标地址和核验状态，供 RepoVault 建立独立档案关联。任务成功不自动等同于单个附件已保存，未知或部分完成须分别记录。接入计划见 [统一设计](https://github.com/OpenSource-Vault/repovault/blob/main/docs/INDEX-INTEGRATION.md)，尚未实现。

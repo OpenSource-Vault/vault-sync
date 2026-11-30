@@ -33,3 +33,7 @@
 
 ## 2026-11-30 发行归档限流修复
 真实运行 46369035805：7完整、1部分、12失败，后续匿名 API 返回403 rate limit exceeded。使用既有工作流令牌读取公开 API（不向附件域发送），先验证公开源仓库身份，同版本元数据缓存复用，附件不缓存。仍保留每次容量限制与独立快照。未重跑历史任务，已上传文件不删除。
+
+
+## 2026-11-30 v1.0.0 范围扩展
+OpenSource Index 正式纳入 RepoVault 稳定版范围。D1 为实时业务数据源，Index 保存独立版本化业务档案与核验关联，Vault Sync 保留实际 Git/Release 数据。详见 [统一接入方案](https://github.com/OpenSource-Vault/repovault/blob/main/docs/INDEX-INTEGRATION.md)。本次仅更新计划与文档，未同步生产资料、变更权限或启动任务。

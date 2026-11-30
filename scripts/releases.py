@@ -38,6 +38,8 @@ def request(url):
 
 
 def verify_public(repo, opener=request):
+    if not re.fullmatch(r'[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..'):
+        raise ValueError('Expected OWNER/REPO')
     with opener('https://api.github.com/repos/' + repo) as response:
         data = json.loads(response.read(1024 * 1024 + 1))
     if data.get('private') is not False or str(data.get('full_name', '')).lower() != repo.lower():

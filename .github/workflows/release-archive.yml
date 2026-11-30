@@ -49,7 +49,7 @@ jobs:
       - name: Archive releases sequentially
         if: ${{ inputs.release_id == '' && inputs.asset_id == '' }}
         env:
-          GH_TOKEN: ${{ inputs.publish && secrets.VAULT_MIRROR_TOKEN || github.token }}
+          GH_TOKEN: ${{ inputs.publish && secrets.VAULT_MIRROR_TOKEN || '' }}
           SOURCE: ${{ inputs.source }}
           TARGET: ${{ inputs.target }}
           BATCH_IDS: ${{ inputs.batch_ids }}
@@ -62,7 +62,7 @@ jobs:
       - name: Download bounded public Release snapshot
         if: ${{ inputs.release_id != '' || inputs.asset_id != '' }}
         env:
-          GH_TOKEN: ${{ inputs.publish && secrets.VAULT_MIRROR_TOKEN || github.token }}
+          GH_TOKEN: ${{ inputs.publish && secrets.VAULT_MIRROR_TOKEN || '' }}
           SOURCE: ${{ inputs.source }}
           TARGET: ${{ inputs.target }}
           RELEASE_ID: ${{ inputs.release_id }}

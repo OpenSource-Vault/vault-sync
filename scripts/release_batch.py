@@ -5,6 +5,7 @@ import pathlib
 import re
 import tempfile
 import os
+import urllib.error
 import releases
 import remote_archive
 
@@ -12,6 +13,10 @@ MAX_RELEASES = 20
 MAX_ALL_RELEASES = 100
 MAX_TOTAL = 4 * 1024**3
 PER_SNAPSHOT = 512 * 1024**2
+
+
+def is_rate_limited(exc):
+    return isinstance(exc, urllib.error.HTTPError) and (exc.code == 429 or (exc.code == 403 and ('rate limit' in str(exc).lower() or (exc.headers is not None and (exc.headers.get('X-RateLimit-Remaining') == '0' or exc.headers.get('Retry-After'))))))
 
 
 def plan(source, selected=None, opener=releases.request):
@@ -54,11 +59,16 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
     results = []
     budget = MAX_TOTAL
     base = 'https://api.github.com/repos/' + source + '/releases'
+    rate_limited = False
     for row in rows:
         rid = row['id']
         label = str(row.get('tag_name') or rid)[:120]
         entry = {'release_id': rid, 'tag': label, 'parts': [], 'state': 'failed'}
         results.append(entry)
+        if rate_limited:
+            entry['error'] = 'Deferred: GitHub API rate limit; retry remaining versions later'
+            print(json.dumps(entry, ensure_ascii=False), flush=True)
+            continue
         try:
             release_opener = releases.cached_metadata(opener)
             assets = list(releases.pages(base + '/' + str(rid) + '/assets', release_opener))
@@ -77,6 +87,9 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
             for aid, size in parts:
                 part = {'asset_id': aid, 'bytes': size, 'state': 'failed'}
                 entry['parts'].append(part)
+                if rate_limited:
+                    part['error'] = 'Deferred: GitHub API rate limit'
+                    continue
                 if size > PER_SNAPSHOT or size > budget:
                     part['error'] = 'Single file or remaining run budget exceeded'
                     continue
@@ -100,10 +113,12 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
                         part['state'] = 'published' if publish else 'verified'
                 except Exception as exc:
                     part['error'] = type(exc).__name__ + ': ' + str(exc)[:200]
+                    if is_rate_limited(exc): rate_limited = True
             ok = sum(p['state'] in ('published', 'verified') for p in entry['parts'])
             entry['state'] = 'complete' if ok == len(parts) else 'partial' if ok else 'failed'
         except Exception as exc:
             entry['error'] = type(exc).__name__ + ': ' + str(exc)[:200]
+            if is_rate_limited(exc): rate_limited = True
         print(json.dumps(entry, ensure_ascii=False), flush=True)
     report = {'version': 1, 'source': source, 'releases': [{k: row.get(k) for k in ('id', 'tag_name', 'name', 'published_at')} for row in rows],
               'files': [], 'scope': {'kind': 'release_batch_index', 'selected_ids': selected},

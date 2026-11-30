@@ -1,8 +1,12 @@
 name: Private Release archive
-run-name: RepoVault Release archive
+run-name: RepoVault archive ${{ inputs.request_id || 'manual' }}
 on:
   workflow_dispatch:
     inputs:
+      request_id:
+        description: "RepoVault archive correlation ID"
+        type: string
+        default: ""
       source:
         description: "Public source owner/repo (lowercase)"
         required: true

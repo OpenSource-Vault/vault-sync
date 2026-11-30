@@ -24,3 +24,7 @@ python3 scripts/sync.py https://github.com/OWNER/REPO.git https://github.com/Ope
 ## 发行附件备份
 
 新增 `scripts/releases.py`，支持公开 Release 元数据、附件及 SHA-256 清单的本地备份和校验。详见 [Release 备份](docs/RELEASE-BACKUP.md)。尚未接入持久云端存储。
+
+## 本地历史归档与去重
+
+使用 `scripts/archive.py` 将 Release 快照导入内容寻址归档，相同 SHA-256 文件仅保留一份，独立清单保留各版本，支持离线恢复。详见 [本地归档](docs/ARCHIVE.md)。要求持久、可信且支持硬链接的本地文件系统；尚未接入云端存储。

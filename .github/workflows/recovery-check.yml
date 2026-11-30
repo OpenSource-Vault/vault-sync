@@ -46,7 +46,9 @@ jobs:
           git -C "$RUNNER_TEMP/recovery.git" fsck --full
           git -C "$RUNNER_TEMP/recovery.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags > "$RUNNER_TEMP/recovery-refs"
           test -s "$RUNNER_TEMP/recovery-refs"
-          git -C "$RUNNER_TEMP/recovery.git" remote remove origin
-          git -C "$RUNNER_TEMP/recovery.git" fsck --full
-          git -C "$RUNNER_TEMP/recovery.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags | cmp - "$RUNNER_TEMP/recovery-refs"
+          git -C "$RUNNER_TEMP/recovery.git" config --remove-section remote.origin
+          git -c protocol.file.allow=always clone --mirror --no-local -- "$RUNNER_TEMP/recovery.git" "$RUNNER_TEMP/offline-restored.git"
+          git -C "$RUNNER_TEMP/offline-restored.git" config --remove-section remote.origin
+          git -C "$RUNNER_TEMP/offline-restored.git" fsck --full
+          git -C "$RUNNER_TEMP/offline-restored.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags | cmp - "$RUNNER_TEMP/recovery-refs"
           echo "Private mirror restored without upstream; verified $(wc -l < "$RUNNER_TEMP/recovery-refs") branch/tag refs." >> "$GITHUB_STEP_SUMMARY"

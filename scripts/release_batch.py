@@ -100,7 +100,7 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
         except Exception as exc:
             entry['error'] = type(exc).__name__ + ': ' + str(exc)[:200]
         print(json.dumps(entry, ensure_ascii=False), flush=True)
-    report = {'version': 1, 'source': source, 'releases': rows,
+    report = {'version': 1, 'source': source, 'releases': [{k: row.get(k) for k in ('id', 'tag_name', 'name', 'published_at')} for row in rows],
               'files': [], 'scope': {'kind': 'release_batch_index', 'selected_ids': selected},
               'batch_results': results}
     if publish and rows:

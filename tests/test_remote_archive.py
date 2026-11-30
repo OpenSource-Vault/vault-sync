@@ -102,3 +102,21 @@ class RemoteArchiveTests(unittest.TestCase):
         self.assertEqual(verify_objects([oid], self.root)['corrupt'], [oid])
         path.write_bytes(b'asset')
         self.assertEqual(verify_objects([oid], self.root)['corrupt'], [])
+
+    def test_batch_index_tag_does_not_conflict_with_child_tags(self):
+        original = self.call
+        def call(endpoint, method='GET', payload=None, file=None):
+            if '/matching-refs/' in endpoint:
+                return [{'ref':'refs/tags/'+self.tag+'-r1'}]
+            return original(endpoint, method, payload, file)
+        self.assertEqual(publish('example/project', self.target, self.snapshot, self.tag, call)['state'], 'published')
+
+    def test_exact_existing_tag_still_refuses_overwrite(self):
+        original = self.call
+        def call(endpoint, method='GET', payload=None, file=None):
+            if '/matching-refs/' in endpoint:
+                return [{'ref':'refs/tags/'+self.tag}]
+            return original(endpoint, method, payload, file)
+        with self.assertRaisesRegex(ValueError,'already exists'):
+            publish('example/project', self.target, self.snapshot, self.tag, call)
+        self.assertEqual(self.uploaded, [])

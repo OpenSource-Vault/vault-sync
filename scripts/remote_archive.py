@@ -97,7 +97,10 @@ def publish(source, target, snapshot, tag, call=api, title=None):
     commit = call(base + '/commits/' + urllib.parse.quote(branch, safe='')).get('sha')
     if not isinstance(commit, str) or not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Target must already contain a Git backup')
-    if call(base + '/git/matching-refs/tags/' + tag) != []:
+    matches = call(base + '/git/matching-refs/tags/' + tag)
+    if not isinstance(matches, list) or any(not isinstance(m, dict) or not isinstance(m.get('ref'), str) for m in matches):
+        raise ValueError('Cannot confirm archive tag availability')
+    if any(m['ref'] == 'refs/tags/' + tag for m in matches):
         raise ValueError('Archive tag already exists; refusing overwrite')
     release = call(base + '/releases', 'POST', payload={
         'tag_name': tag, 'target_commitish': commit, 'name': title[:200] if title else 'RepoVault archive ' + tag,

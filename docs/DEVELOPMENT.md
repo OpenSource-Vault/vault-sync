@@ -41,3 +41,7 @@ OpenSource Index 正式纳入 RepoVault 稳定版范围。D1 为实时业务数�
 
 ## v1.0.0 断点续备候选
 新增私有 Release 清单核验与按附件复用，已核验同 SHA-256 文件可跳过上传，上游无 digest 则先下载哈希。批次索引提供逐附件 evidence，供 OpenSource Index 后续接入。未执行真实归档，不删除既有快照。
+
+
+## 独立发行附件恢复验收
+手动运行 [release-recovery.yml](https://github.com/OpenSource-Vault/vault-sync/actions/workflows/release-recovery.yml)，输入规范 source、确定性私有 target 和实际包含文件的已发布 archive tag。先验证私有身份，读取清单与摘要，限制每个快照512 MiB及清单8 MiB，下载全部附件到临时目录，检查真实 SHA-256、恢复并重新核验所有文件及远端元数据。批次索引、草稿、无附件不算成功。仅只读目标，不联系上游、不执行下载内容、不推送、不持久化恢复副本；需真实运行通过后才能确认恢复。测试和工作流已提交，尚未触发真实任务。

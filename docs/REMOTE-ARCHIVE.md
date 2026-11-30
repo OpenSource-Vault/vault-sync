@@ -46,3 +46,7 @@ python3 scripts/lfs_archive.py restore /path/to/new-lfs-archive /path/to/new-lfs
 
 ## v1.0.0 断点续备候选
 批次发布前读取固定私有镜像的已发布归档，验证 manifest.json 的真实 SHA-256、来源、发行/附件ID、大小和 GitHub 远端附件 digest。当前上游 digest 相同可跳过下载及上传；没有上游 digest 时先下载并哈希，匹配才跳过上传。已保存部分拆成逐附件处理；元数据变化不等于附件字节变化，覆盖范围标为 asset_bytes。空附件版本仍独立保存。无效/草稿不视为成功，网络异常不视为缺失。远端清单最多500个 release，超限拒绝自动续备。批次结果新增 reused 状态、逐附件 evidence、inventory_version；供后续 Index 接入。单附件旧工作流尚未接入去重；不自动重跑，不保证跨仓库去重或远端字节重新下载核验。真实运行待验收。
+
+
+## 独立发行附件恢复验收
+手动运行 [release-recovery.yml](https://github.com/OpenSource-Vault/vault-sync/actions/workflows/release-recovery.yml)，输入规范 source、确定性私有 target 和实际包含文件的已发布 archive tag。先验证私有身份，读取清单与摘要，限制每个快照512 MiB及清单8 MiB，下载全部附件到临时目录，检查真实 SHA-256、恢复并重新核验所有文件及远端元数据。批次索引、草稿、无附件不算成功。仅只读目标，不联系上游、不执行下载内容、不推送、不持久化恢复副本；需真实运行通过后才能确认恢复。测试和工作流已提交，尚未触发真实任务。

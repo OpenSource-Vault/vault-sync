@@ -1,0 +1,42 @@
+name: Verify independent Release recovery
+run-name: RepoVault attachment recovery
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Original canonical owner/repo (identity only; never contacted)"
+        required: true
+        type: string
+      target:
+        description: "Existing independent private mirror"
+        required: true
+        type: string
+      tag:
+        description: "Published archive tag with actual attachment files"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: vault-release-recovery
+  cancel-in-progress: false
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test recovery safeguards
+        run: python3 -m unittest discover -s tests -v
+      - name: Restore from private archive and verify every byte
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+          SOURCE: ${{ inputs.source }}
+          TARGET: ${{ inputs.target }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          python3 scripts/release_recovery.py "$SOURCE" "$TARGET" "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"

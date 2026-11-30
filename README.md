@@ -110,3 +110,7 @@ python3 -m unittest discover -s tests -v
 ## v1.0.0 与 OpenSource Index 协作
 
 Vault Sync 保持 Git 对象与实际发行附件的执行和持久保存职责；不将文件实体或凭据复制到 Index。后续输出可验证的版本、附件身份、SHA-256、目标地址和核验状态，供 RepoVault 建立独立档案关联。任务成功不自动等同于单个附件已保存，未知或部分完成须分别记录。接入计划见 [统一设计](https://github.com/OpenSource-Vault/repovault/blob/main/docs/INDEX-INTEGRATION.md)，尚未实现。
+
+
+## 独立发行附件恢复验收
+手动运行 [release-recovery.yml](https://github.com/OpenSource-Vault/vault-sync/actions/workflows/release-recovery.yml)，输入规范 source、确定性私有 target 和实际包含文件的已发布 archive tag。先验证私有身份，读取清单与摘要，限制每个快照512 MiB及清单8 MiB，下载全部附件到临时目录，检查真实 SHA-256、恢复并重新核验所有文件及远端元数据。批次索引、草稿、无附件不算成功。仅只读目标，不联系上游、不执行下载内容、不推送、不持久化恢复副本；需真实运行通过后才能确认恢复。测试和工作流已提交，尚未触发真实任务。

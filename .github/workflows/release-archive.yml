@@ -23,6 +23,10 @@ on:
         description: "Optional numeric asset ID within selected release"
         type: string
         default: ""
+      batch_ids:
+        description: "Optional comma-separated release IDs; blank = all up to 20"
+        type: string
+        default: ""
       publish:
         description: "Publish persistent archive (false = download and verify only)"
         default: false
@@ -35,14 +39,28 @@ concurrency:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Test archive safeguards
         run: python3 -m unittest discover -s tests -v
+      - name: Archive releases sequentially
+        if: ${{ inputs.release_id == '' && inputs.asset_id == '' }}
+        env:
+          GH_TOKEN: ${{ inputs.publish && secrets.VAULT_MIRROR_TOKEN || '' }}
+          SOURCE: ${{ inputs.source }}
+          TARGET: ${{ inputs.target }}
+          BATCH_IDS: ${{ inputs.batch_ids }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$PUBLISH" == true ]]; then test -n "$GH_TOKEN"; args+=(--publish); fi
+          python3 scripts/release_batch.py "$SOURCE" "$TARGET" "repovault-archive-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --ids "$BATCH_IDS" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Download bounded public Release snapshot
+        if: ${{ inputs.release_id != '' || inputs.asset_id != '' }}
         env:
           SOURCE: ${{ inputs.source }}
           TARGET: ${{ inputs.target }}
@@ -56,7 +74,7 @@ jobs:
           if [[ -n "$ASSET_ID" ]]; then [[ -n "$RELEASE_ID" && "$ASSET_ID" =~ ^[1-9][0-9]{0,15}$ ]]; args+=(--asset-id "$ASSET_ID"); fi
           python3 scripts/releases.py backup "$SOURCE" "$RUNNER_TEMP/release-snapshot" "${args[@]}"
       - name: Persist verified snapshot in private mirror Release
-        if: ${{ inputs.publish }}
+        if: ${{ inputs.publish && inputs.release_id != '' }}
         env:
           GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
           SOURCE: ${{ inputs.source }}
@@ -66,5 +84,5 @@ jobs:
           test -n "$GH_TOKEN"
           python3 scripts/remote_archive.py publish "$SOURCE" "$TARGET" "$RUNNER_TEMP/release-snapshot" "repovault-archive-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Validation only
-        if: ${{ !inputs.publish }}
+        if: ${{ !inputs.publish && inputs.release_id != '' }}
         run: echo "Download verified; no persistent archive was created." >> "$GITHUB_STEP_SUMMARY"

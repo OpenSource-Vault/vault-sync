@@ -1,0 +1,135 @@
+"""Sequential Release snapshots; a failed version never removes completed snapshots."""
+import argparse
+import json
+import pathlib
+import re
+import tempfile
+import releases
+import remote_archive
+
+MAX_RELEASES = 20
+MAX_TOTAL = 4 * 1024**3
+PER_SNAPSHOT = 512 * 1024**2
+
+
+def plan(source, selected=None, opener=releases.request):
+    base = 'https://api.github.com/repos/' + source + '/releases'
+    rows = []
+    if selected:
+        for rid in selected:
+            with opener(base + '/' + str(rid)) as response:
+                row = json.loads(response.read(16 * 1024**2 + 1))
+            if row.get('id') != rid or row.get('draft') is True:
+                raise ValueError('Selected release unavailable')
+            rows.append(row)
+    else:
+        for row in releases.pages(base, opener):
+            if row.get('draft') is True:
+                continue
+            rows.append(row)
+            if len(rows) > MAX_RELEASES:
+                raise ValueError('More than 20 releases; select groups on the release catalog')
+    ids = [int(releases.asset_id(row['id'])) for row in rows]
+    if len(set(ids)) != len(ids):
+        raise ValueError('Duplicate upstream release ID')
+    return rows
+
+
+def archive_batch(source, target, run_tag, selected=None, publish=True,
+                  opener=releases.request, publisher=remote_archive.publish,
+                  backup=releases.backup, verify_identity=remote_archive.identity):
+    if remote_archive.target_name(source) != target:
+        raise ValueError('Target identity mismatch')
+    if not re.fullmatch(r'repovault-archive-[1-9][0-9]*-[1-9][0-9]*', run_tag):
+        raise ValueError('Invalid run tag')
+    if selected and (len(selected) > MAX_RELEASES or len(set(selected)) != len(selected)):
+        raise ValueError('Invalid selection')
+    if publish:
+        verify_identity(source, target)
+    rows = plan(source, selected, opener)
+    results = []
+    budget = MAX_TOTAL
+    base = 'https://api.github.com/repos/' + source + '/releases'
+    for row in rows:
+        rid = row['id']
+        label = str(row.get('tag_name') or rid)[:120]
+        entry = {'release_id': rid, 'tag': label, 'parts': [], 'state': 'failed'}
+        results.append(entry)
+        try:
+            assets = list(releases.pages(base + '/' + str(rid) + '/assets', opener))
+            if len(assets) > 200:
+                raise ValueError('More than 200 assets in one release; select individual files')
+            asset_ids = [int(releases.asset_id(a['id'])) for a in assets]
+            if len(set(asset_ids)) != len(asset_ids):
+                raise ValueError('Duplicate asset ID')
+            if any(type(a.get('size')) is not int or a['size'] < 0 for a in assets):
+                raise ValueError('Invalid asset size')
+            total = sum(a['size'] for a in assets)
+            if total <= PER_SNAPSHOT and len(assets) <= 99:
+                parts = [(None, total)]
+            else:
+                parts = [(a['id'], a['size']) for a in assets]
+            for aid, size in parts:
+                part = {'asset_id': aid, 'bytes': size, 'state': 'failed'}
+                entry['parts'].append(part)
+                if size > PER_SNAPSHOT or size > budget:
+                    part['error'] = 'Single file or remaining run budget exceeded'
+                    continue
+                budget -= size
+                try:
+                    with tempfile.TemporaryDirectory(prefix='repovault-release-') as tmp:
+                        dest = pathlib.Path(tmp) / 'snapshot'
+                        data = backup(source, dest, min(PER_SNAPSHOT, budget + size), opener,
+                                      release_id=rid, selected_asset=aid)
+                        releases.verify(dest)
+                        expected = set(asset_ids) if aid is None else {aid}
+                        actual = {int(item['path'].split('/')[-1]) for item in data['files']}
+                        if actual != expected or sum(item['size'] for item in data['files']) != size:
+                            raise ValueError('Upstream asset list changed; select again')
+                        tag = run_tag + '-r' + str(rid) + ('-a' + str(aid) if aid is not None else '')
+                        if publish:
+                            saved = publisher(source, target, dest, tag, title='RepoVault · ' + label + (' · asset ' + str(aid) if aid is not None else ''))
+                            if saved.get('state') != 'published':
+                                raise ValueError('Snapshot not confirmed')
+                            part['url'] = saved['url']
+                        part['state'] = 'published' if publish else 'verified'
+                except Exception as exc:
+                    part['error'] = type(exc).__name__ + ': ' + str(exc)[:200]
+            ok = sum(p['state'] in ('published', 'verified') for p in entry['parts'])
+            entry['state'] = 'complete' if ok == len(parts) else 'partial' if ok else 'failed'
+        except Exception as exc:
+            entry['error'] = type(exc).__name__ + ': ' + str(exc)[:200]
+        print(json.dumps(entry, ensure_ascii=False), flush=True)
+    report = {'version': 1, 'source': source, 'releases': rows,
+              'files': [], 'scope': {'kind': 'release_batch_index', 'selected_ids': selected},
+              'batch_results': results}
+    if publish and rows:
+        with tempfile.TemporaryDirectory(prefix='repovault-index-') as tmp:
+            dest = pathlib.Path(tmp)
+            # Standard manifest plus explicit batch outcomes; no attachment bytes in index.
+            (dest / 'manifest.json').write_text(json.dumps(report, ensure_ascii=False), encoding='utf-8')
+            saved = publisher(source, target, dest, run_tag, title='RepoVault · 发行归档批次索引')
+            if saved.get('state') != 'published':
+                raise ValueError('Batch index not confirmed')
+            report['index_url'] = saved['url']
+    return report
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('source'); p.add_argument('target'); p.add_argument('tag')
+    p.add_argument('--ids', default='')
+    p.add_argument('--publish', action='store_true')
+    a = p.parse_args()
+    if a.ids and not re.fullmatch(r'[1-9][0-9]*(?:,[1-9][0-9]*)*', a.ids):
+        p.error('Invalid release IDs')
+    ids = [int(x) for x in a.ids.split(',')] if a.ids else None
+    report = archive_batch(a.source, a.target, a.tag, ids, a.publish)
+    result = {'index_url': report.get('index_url'), 'results': report['batch_results']}
+    print(json.dumps(result, ensure_ascii=False))
+    if any(r['state'] != 'complete' for r in result['results']):
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

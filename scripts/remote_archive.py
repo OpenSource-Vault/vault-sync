@@ -81,8 +81,8 @@ def verify_remote(base, rid, expected, call=api):
         seen.add(name)
 
 
-def publish(source, target, snapshot, tag, call=api):
-    if not re.fullmatch(r'repovault-archive-[1-9][0-9]*-[1-9][0-9]*', tag):
+def publish(source, target, snapshot, tag, call=api, title=None):
+    if not re.fullmatch(r'repovault-archive-[1-9][0-9]*-[1-9][0-9]*(?:-r[1-9][0-9]*(?:-a[1-9][0-9]*)?)?', tag):
         raise ValueError('Invalid archive tag')
     root = pathlib.Path(snapshot).resolve(strict=True)
     data, expected = expected_files(root)
@@ -100,7 +100,7 @@ def publish(source, target, snapshot, tag, call=api):
     if call(base + '/git/matching-refs/tags/' + tag) != []:
         raise ValueError('Archive tag already exists; refusing overwrite')
     release = call(base + '/releases', 'POST', payload={
-        'tag_name': tag, 'target_commitish': commit, 'name': 'RepoVault archive ' + tag,
+        'tag_name': tag, 'target_commitish': commit, 'name': title[:200] if title else 'RepoVault archive ' + tag,
         'body': 'Independent backup of public Release metadata and attachments. See manifest.json.',
         'draft': True, 'prerelease': True, 'make_latest': 'false'})
     rid = release.get('id')

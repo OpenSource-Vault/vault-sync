@@ -1,0 +1,37 @@
+import hashlib
+import io
+import json
+import pathlib
+import sys
+import unittest
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'scripts'))
+import release_batch
+import remote_archive
+
+class BatchTests(unittest.TestCase):
+    def test_versions_independent_and_oversize_split(self):
+        rows=[{'id':1,'tag_name':'v1'},{'id':2,'tag_name':'v2'},{'id':3,'tag_name':'v3'}]
+        def opener(url):
+            if '/assets?' in url:
+                rid=int(url.split('/releases/')[1].split('/')[0])
+                sizes={1:[2],2:[release_batch.PER_SNAPSHOT+1,3],3:[4]}[rid]
+                return io.BytesIO(json.dumps([{'id':rid*10+i+1,'size':s} for i,s in enumerate(sizes)]).encode())
+            return io.BytesIO(json.dumps(rows).encode())
+        saved=[]
+        def backup(source,dest,budget,opener,release_id,selected_asset):
+            sizes={1:2,2:3,3:4}
+            rid=release_id;aid=selected_asset or rid*10+1
+            dest.mkdir()
+            data={'version':1,'source':source,'releases':[rows[rid-1]],'files':[]}
+            rel=f'assets/{rid}/{aid}';path=dest/rel;path.parent.mkdir(parents=True)
+            b=b'x'*sizes[rid];path.write_bytes(b)
+            data['files']=[{'path':rel,'size':len(b),'sha256':hashlib.sha256(b).hexdigest()}]
+            (dest/'manifest.json').write_text(json.dumps(data))
+            return data
+        def publish(source,target,dest,tag,title=None):
+            saved.append(tag);return {'state':'published','url':'https://github.com/example/mirror/releases/tag/'+tag}
+        source='example/project'
+        report=release_batch.archive_batch(source,remote_archive.target_name(source),'repovault-archive-1-1',opener=opener,publisher=publish,backup=backup,verify_identity=lambda *args:None)
+        self.assertEqual([x['state'] for x in report['batch_results']],['complete','partial','complete'])
+        self.assertEqual(saved,['repovault-archive-1-1-r1','repovault-archive-1-1-r2-a22','repovault-archive-1-1-r3','repovault-archive-1-1'])
+        self.assertIn('index_url',report)

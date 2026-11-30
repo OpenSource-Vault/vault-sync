@@ -114,3 +114,8 @@ Vault Sync 保持 Git 对象与实际发行附件的执行和持久保存职责�
 
 ## 独立发行附件恢复验收
 手动运行 [release-recovery.yml](https://github.com/OpenSource-Vault/vault-sync/actions/workflows/release-recovery.yml)，输入规范 source、确定性私有 target 和实际包含文件的已发布 archive tag。先验证私有身份，读取清单与摘要，限制每个快照512 MiB及清单8 MiB，下载全部附件到临时目录，检查真实 SHA-256、恢复并重新核验所有文件及远端元数据。批次索引、草稿、无附件不算成功。仅只读目标，不联系上游、不执行下载内容、不推送、不持久化恢复副本；需真实运行通过后才能确认恢复。测试和工作流已提交，尚未触发真实任务。
+
+
+## v1.0.0 发布候选收尾（2026-11-30）
+已具备独立 Git 恢复及发行附件逐字节恢复工作流，历史正式推送成功，发行批次部分归档；最新 Python 完整测试、真实续备及两种恢复仍待执行。
+以 [统一验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-ACCEPTANCE.md) 为当前状态；此前各阶段说明为历史记录。未触发真实任务、扩权或付费，保留正式版验收门槛。

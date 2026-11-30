@@ -34,3 +34,7 @@ python3 scripts/lfs_archive.py restore /path/to/new-lfs-archive /path/to/new-lfs
 ```
 
 默认总预算 512 MiB，缺少或损坏任意对象则失败，不生成完整清单。恢复只写入新目录，校验 SHA-256，用户自行将已验证对象导入可信 Git LFS 环境。此功能不下载或上传 LFS 对象，也未完成远端存储验收。
+
+### 按版本或附件分批归档
+
+真实 run 46355060323 在下载阶段因累计附件超出 512 MiB 失败，未执行上传。新增可选 release_id 和 asset_id；支持按发行版本或单个附件选择，清单记录 scope，部分归档不冒充完整历史。单文件超过预算仍拒绝。旧失败记录保留，不自动重试。

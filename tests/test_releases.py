@@ -57,3 +57,26 @@ class ReleaseTests(unittest.TestCase):
         for url in ('https://evil.example/file', 'http://github.com/file', 'https://github.com@evil.example/file'):
             with self.assertRaises(ValueError):
                 check_url(url)
+
+    def test_select_one_asset_and_record_scope(self):
+        original = self.open
+        def open_selected(url):
+            if url.endswith('/releases/1'):
+                return io.BytesIO(b'{"id":1,"tag_name":"v1","draft":false}')
+            if '/assets?' in url:
+                huge = dict(self.asset, id=3, size=999999999)
+                return io.BytesIO(json.dumps([huge,self.asset]).encode())
+            return original(url)
+        result = backup('example/project', self.dest, 1000, open_selected, release_id=1, selected_asset=2)
+        self.assertEqual(result['scope'], {'release_id':1,'asset_id':2})
+        self.assertEqual(verify(self.dest),1)
+
+    def test_missing_selected_asset_does_not_claim_success(self):
+        original = self.open
+        def open_selected(url):
+            if url.endswith('/releases/1'):
+                return io.BytesIO(b'{"id":1}')
+            return original(url)
+        with self.assertRaisesRegex(ValueError,'Selected asset'):
+            backup('example/project', self.dest, 1000, open_selected, release_id=1, selected_asset=999)
+        self.assertFalse((self.dest/'manifest.json').exists())

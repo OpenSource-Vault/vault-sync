@@ -53,7 +53,7 @@ def digest_file(path):
     return h.hexdigest()
 
 
-def backup(repo, destination, max_bytes, opener=request):
+def backup(repo, destination, max_bytes, opener=request, release_id=None, selected_asset=None):
     if not re.fullmatch(r'[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+', repo) or repo.split('/')[1] in ('.', '..'):
         raise ValueError('Expected OWNER/REPO')
     if max_bytes <= 0:
@@ -64,16 +64,35 @@ def backup(repo, destination, max_bytes, opener=request):
     # Exclusive directory creation prevents accidental overwrite. A failed run has no manifest.
     dest.mkdir(parents=True, exist_ok=False)
     manifest = {'version': 1, 'source': repo, 'releases': [], 'files': []}
+    if release_id is not None: asset_id(release_id)
+    if selected_asset is not None:
+        asset_id(selected_asset)
+        if release_id is None: raise ValueError('Asset selection requires release ID')
+    manifest['scope'] = {'release_id': release_id, 'asset_id': selected_asset}
     remaining = max_bytes
     base = 'https://api.github.com/repos/' + repo + '/releases'
-    for release in pages(base, opener):
+    if release_id is not None:
+        with opener(base + '/' + str(release_id)) as response:
+            release = json.loads(response.read(16 * 1024 * 1024 + 1))
+        if not isinstance(release, dict) or release.get('id') != release_id or release.get('draft') is True:
+            raise ValueError('Selected release is not available')
+        chosen = [release]
+    else:
+        chosen = pages(base, opener)
+    found = False
+    for release in chosen:
         rid = asset_id(release['id'])
         manifest['releases'].append(release)
         for asset in pages(base + '/' + rid + '/assets', opener):
             aid = asset_id(asset['id'])
+            if selected_asset is not None and asset['id'] != selected_asset:
+                continue
+            found = True
+            if len(manifest['files']) >= 99:
+                raise ValueError('More than 99 assets; select a release or individual asset')
             size = asset['size']
             if type(size) is not int or size < 0 or size > remaining:
-                raise ValueError('Asset exceeds remaining byte budget')
+                raise ValueError('Asset exceeds remaining byte budget: ' + str(size) + ' bytes; remaining ' + str(remaining) + ' bytes. Select a smaller release or individual asset.')
             url = asset['browser_download_url']
             check_url(url)
             p = urllib.parse.urlsplit(url)
@@ -99,6 +118,8 @@ def backup(repo, destination, max_bytes, opener=request):
                 raise ValueError('Upstream digest mismatch')
             remaining -= count
             manifest['files'].append({'path': relative, 'name': asset['name'], 'size': count, 'sha256': digest, 'asset': asset})
+    if selected_asset is not None and not found:
+        raise ValueError('Selected asset is not in selected release')
     with (dest / 'manifest.json').open('x', encoding='utf-8') as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     return manifest
@@ -128,11 +149,13 @@ def main():
     b.add_argument('repo')
     b.add_argument('destination')
     b.add_argument('--max-bytes', type=int, default=512 * 1024 * 1024)
+    b.add_argument('--release-id', type=int)
+    b.add_argument('--asset-id', type=int)
     v = sub.add_parser('verify')
     v.add_argument('destination')
     a = parser.parse_args()
     if a.command == 'backup':
-        backup(a.repo, a.destination, a.max_bytes)
+        backup(a.repo, a.destination, a.max_bytes, release_id=a.release_id, selected_asset=a.asset_id)
     print('Verified assets:', verify(a.destination))
 
 

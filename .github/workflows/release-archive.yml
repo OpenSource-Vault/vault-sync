@@ -15,6 +15,14 @@ on:
         description: "Existing verified private mirror name"
         required: true
         type: string
+      release_id:
+        description: "Optional numeric upstream release ID"
+        type: string
+        default: ""
+      asset_id:
+        description: "Optional numeric asset ID within selected release"
+        type: string
+        default: ""
       publish:
         description: "Publish persistent archive (false = download and verify only)"
         default: false
@@ -38,10 +46,15 @@ jobs:
         env:
           SOURCE: ${{ inputs.source }}
           TARGET: ${{ inputs.target }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          ASSET_ID: ${{ inputs.asset_id }}
         run: |
           set -euo pipefail
           python3 -c 'import sys; sys.path.insert(0,"scripts"); from remote_archive import target_name; assert target_name(sys.argv[1]) == sys.argv[2]' "$SOURCE" "$TARGET"
-          python3 scripts/releases.py backup "$SOURCE" "$RUNNER_TEMP/release-snapshot"
+          args=()
+          if [[ -n "$RELEASE_ID" ]]; then [[ "$RELEASE_ID" =~ ^[1-9][0-9]{0,15}$ ]]; args+=(--release-id "$RELEASE_ID"); fi
+          if [[ -n "$ASSET_ID" ]]; then [[ -n "$RELEASE_ID" && "$ASSET_ID" =~ ^[1-9][0-9]{0,15}$ ]]; args+=(--asset-id "$ASSET_ID"); fi
+          python3 scripts/releases.py backup "$SOURCE" "$RUNNER_TEMP/release-snapshot" "${args[@]}"
       - name: Persist verified snapshot in private mirror Release
         if: ${{ inputs.publish }}
         env:

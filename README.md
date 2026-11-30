@@ -19,4 +19,8 @@ python3 scripts/sync.py https://github.com/OWNER/REPO.git https://github.com/Ope
 参考 [手动镜像配置](docs/MANUAL-MIRROR.md)。尚未实际运行 GitHub 远程验收，未启用定时任务。
 
 ## 范围
-远程镜像仅推送分支和标签；不自动备份 Releases、LFS 实际对象、Wiki、Issue、PR 或被改写后不再可达的对象。Runner 本地临时快照并非永久存储。开发日记见 docs/DEVELOPMENT.md。
+远程镜像仅推送分支和标签；不自动备份 Releases（可用独立本地工具）、LFS 实际对象、Wiki、Issue、PR 或被改写后不再可达的对象。Runner 本地临时快照并非永久存储。开发日记见 docs/DEVELOPMENT.md。
+
+## 发行附件备份
+
+新增 `scripts/releases.py`，支持公开 Release 元数据、附件及 SHA-256 清单的本地备份和校验。详见 [Release 备份](docs/RELEASE-BACKUP.md)。尚未接入持久云端存储。

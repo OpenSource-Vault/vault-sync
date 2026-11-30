@@ -101,3 +101,7 @@ python3 -m unittest discover -s tests -v
 [RepoVault](https://github.com/OpenSource-Vault/repovault) — 管理入口 · [OpenSource Index](https://github.com/OpenSource-Vault/opensource-index) — 项目索引。
 
 仅备份有权复制的资源，保留原作者与许可证，不运行上游代码，不擅自启用付费服务。
+
+## v0.9.0-dev 持久化发行归档
+
+新增 [私有 Release 归档](docs/REMOTE-ARCHIVE.md) 工作流、草稿上传与服务器 SHA-256 校验、离线恢复、Git LFS 本地对象清点与哈希核验。真实远程附件上传和恢复尚未验收；LFS 云端传输未开启。v0.7.0 正式 Git 镜像已真实验收。

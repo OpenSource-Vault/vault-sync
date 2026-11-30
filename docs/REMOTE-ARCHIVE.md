@@ -1,0 +1,25 @@
+# 持久化 Release 归档（v0.9.0-dev）
+
+通过 vault-sync 的 Private Release archive 手动工作流将公开上游 Release 元数据与附件保存到已经正式备份的独立私有镜像。使用现有 VAULT_MIRROR_TOKEN；不需要 R2、额外 Token、也不使用 Actions artifact 作为长期存储。先确认有权复制，检查组织额度及 GitHub 使用政策。
+
+填写 source（小写 owner/repo）、target（RepoVault 确定性镜像名称），publish 默认 false（只下载校验）。确认需要持久化时才勾选 true。每次最多 512 MiB 附件、99 个附件、8 MiB 清单；超限失败，不会静默截断。无上游 Release 时明确报告 no_releases，不生成空归档。先建草稿并上传 manifest.json 与数字编号 asset-*.bin，校验服务器 SHA-256、大小和数量后发布为非 latest 的 prerelease。标记为 repovault-archive-RUN_ID-ATTEMPT 的额外标签属于归档，不是上游标签；监控会将其视为仅镜像保留引用。不会覆盖旧快照或删除失败草稿。失败后检查目标 Releases 草稿及工作流日志，不盲目重试。GitHub Release 不是不可变存储保障；拥有写权限的人仍可能修改或删除，长期应另有独立备份。未实现远端跨快照去重；本地 archive.py 支持内容去重。
+
+## 恢复
+
+在已认证的可信本地环境下载指定归档 Release 的 manifest.json 与所有 asset-*.bin 到新目录，再运行：
+
+```sh
+python3 scripts/remote_archive.py restore /path/to/download /path/to/new-restore
+python3 scripts/releases.py verify /path/to/new-restore
+```
+
+文件名映射、上游版本和原始元数据保存在 manifest.json；恢复不使用不可信的原始文件名写盘，不执行附件。
+
+## Git LFS
+
+```sh
+python3 scripts/lfs_inventory.py /path/to/local-git-mirror
+python3 scripts/lfs_inventory.py /path/to/local-git-mirror --objects /path/to/lfs/objects
+```
+
+需安装 Git LFS。清点可见 Git 引用及历史中的 LFS 指针，校验已经下载的实际对象 SHA-256，明确报告缺失/损坏；不自动 fetch/upload，不保证已丢失引用的对象能发现。真实 LFS 对象持久化及远程恢复尚未完成，需先选择存储和流量预算。普通 Git 镜像只保存 LFS 指针。真实 Release 上传与下载恢复也仍待验收。

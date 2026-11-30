@@ -1,0 +1,53 @@
+name: Private Release archive
+run-name: RepoVault Release archive
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Public source owner/repo (lowercase)"
+        required: true
+        type: string
+      target:
+        description: "Existing verified private mirror name"
+        required: true
+        type: string
+      publish:
+        description: "Publish persistent archive (false = download and verify only)"
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: vault-release-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test archive safeguards
+        run: python3 -m unittest discover -s tests -v
+      - name: Download bounded public Release snapshot
+        env:
+          SOURCE: ${{ inputs.source }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          python3 -c 'import sys; sys.path.insert(0,"scripts"); from remote_archive import target_name; assert target_name(sys.argv[1]) == sys.argv[2]' "$SOURCE" "$TARGET"
+          python3 scripts/releases.py backup "$SOURCE" "$RUNNER_TEMP/release-snapshot"
+      - name: Persist verified snapshot in private mirror Release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+          SOURCE: ${{ inputs.source }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          python3 scripts/remote_archive.py publish "$SOURCE" "$TARGET" "$RUNNER_TEMP/release-snapshot" "repovault-archive-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Validation only
+        if: ${{ !inputs.publish }}
+        run: echo "Download verified; no persistent archive was created." >> "$GITHUB_STEP_SUMMARY"

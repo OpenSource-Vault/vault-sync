@@ -1,0 +1,12 @@
+name: Runner connection check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify runner starts
+        shell: bash
+        run: echo 'RepoVault runner check OK'

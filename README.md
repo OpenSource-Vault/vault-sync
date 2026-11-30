@@ -18,7 +18,7 @@
 
 Vault Sync 是 OpenSource-Vault 的执行层：RepoVault 管理资源、任务与权限，本仓库在 GitHub Actions 或可信本地环境中执行 Git 克隆、非强制推送、发行附件归档及恢复验证；OpenSource Index 保存业务档案和核验证据，不存放文件实体。
 
-> 当前处于 v1.0.0 最终验收阶段。真实 Git 首次推送和增量同步已成功；历史发行批次部分成功。真实独立恢复及新增单附件续备仍须验收。工具测试不等于每个实际项目已完整备份。
+> **v1.0.0 协同执行器。** 实际 Git 增量同步、独立 Git 恢复、一个真实发行附件恢复、已有附件只读复用均已通过；37 项 Python 测试全部通过。历史发行批次仍有未完成附件，不能据此认定所有项目已完整备份。
 
 ## 备份架构
 
@@ -109,7 +109,7 @@ vault-sync/
 
 ## 实际验收与文档
 
-已确认 [增量推送 run 46410895692](https://github.com/OpenSource-Vault/vault-sync/actions/runs/46410895692)（36项 Python 测试通过），[历史归档 run 46369035805](https://github.com/OpenSource-Vault/vault-sync/actions/runs/46369035805) 部分成功。最新代码新增单附件统一复用入口，待对应回归运行。最终状态以 [统一验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-ACCEPTANCE.md) 为准。
+已确认 [增量推送 run 46410895692](https://github.com/OpenSource-Vault/vault-sync/actions/runs/46410895692)（36项 Python 测试通过），[历史归档 run 46369035805](https://github.com/OpenSource-Vault/vault-sync/actions/runs/46369035805) 部分成功。[真实恢复 run 46412281319](https://github.com/OpenSource-Vault/vault-sync/actions/runs/46412281319) 与 [实际附件复用 run 46412917489](https://github.com/OpenSource-Vault/vault-sync/actions/runs/46412917489) 均成功。最新 37 项测试通过；复用检查只读、未实际写入新索引或上传缺失附件。最终状态以 [统一验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-ACCEPTANCE.md) 为准。
 
 | 文档 | 内容 |
 | --- | --- |

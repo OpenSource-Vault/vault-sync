@@ -35,3 +35,27 @@ class BatchTests(unittest.TestCase):
         self.assertEqual([x['state'] for x in report['batch_results']],['complete','partial','complete'])
         self.assertEqual(saved,['repovault-archive-1-1-r1','repovault-archive-1-1-r2-a22','repovault-archive-1-1-r3','repovault-archive-1-1'])
         self.assertIn('index_url',report)
+
+    def test_resume_skips_confirmed_bytes_and_publishes_missing_only(self):
+        digest=hashlib.sha256(b'abc').hexdigest()
+        def opener(url):
+            data=[{'id':1,'tag_name':'v1'}] if '/assets?' not in url else [{'id':2,'size':3,'digest':'sha256:'+digest},{'id':3,'size':3}]
+            return io.BytesIO(json.dumps(data).encode())
+        class Catalog:
+            def has_candidates(self,rid,aid): return aid==2
+            def match(self,rid,asset,digest=None):
+                return {'url':'https://github.com/example/mirror/releases/tag/old','sha256':'a'*64} if asset['id']==2 else None
+        downloaded=[];saved=[]
+        def backup(source,dest,budget,opener,release_id,selected_asset):
+            downloaded.append(selected_asset);dest.mkdir()
+            rel=f'assets/{release_id}/{selected_asset}'
+            p=dest/rel;p.parent.mkdir(parents=True);p.write_bytes(b'abc')
+            data={'version':1,'source':source,'releases':[{'id':1}],'files':[{'path':rel,'size':3,'sha256':digest}]}
+            (dest/'manifest.json').write_text(json.dumps(data));return data
+        def publish(source,target,dest,tag,title=None):
+            saved.append(tag);return {'state':'published','url':'https://github.com/example/mirror/releases/tag/'+tag}
+        source='example/project'
+        result=release_batch.archive_batch(source,remote_archive.target_name(source),'repovault-archive-2-1',opener=opener,publisher=publish,backup=backup,verify_identity=lambda *a:None,catalog=Catalog())
+        self.assertEqual(downloaded,[3]);self.assertEqual(saved,['repovault-archive-2-1-r1-a3','repovault-archive-2-1'])
+        self.assertEqual(result['batch_results'][0]['state'],'complete')
+        self.assertEqual(result['reused_parts'],1)

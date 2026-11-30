@@ -37,3 +37,7 @@
 
 ## 2026-11-30 v1.0.0 范围扩展
 OpenSource Index 正式纳入 RepoVault 稳定版范围。D1 为实时业务数据源，Index 保存独立版本化业务档案与核验关联，Vault Sync 保留实际 Git/Release 数据。详见 [统一接入方案](https://github.com/OpenSource-Vault/repovault/blob/main/docs/INDEX-INTEGRATION.md)。本次仅更新计划与文档，未同步生产资料、变更权限或启动任务。
+
+
+## v1.0.0 断点续备候选
+新增私有 Release 清单核验与按附件复用，已核验同 SHA-256 文件可跳过上传，上游无 digest 则先下载哈希。批次索引提供逐附件 evidence，供 OpenSource Index 后续接入。未执行真实归档，不删除既有快照。

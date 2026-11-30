@@ -24,7 +24,7 @@ on:
         type: string
         default: ""
       batch_ids:
-        description: "Optional comma-separated release IDs; blank = all up to 20"
+        description: "Optional comma-separated release IDs; blank = all up to 100; selected up to 20"
         type: string
         default: ""
       publish:

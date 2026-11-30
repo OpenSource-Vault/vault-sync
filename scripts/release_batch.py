@@ -8,6 +8,7 @@ import releases
 import remote_archive
 
 MAX_RELEASES = 20
+MAX_ALL_RELEASES = 100
 MAX_TOTAL = 4 * 1024**3
 PER_SNAPSHOT = 512 * 1024**2
 
@@ -27,8 +28,8 @@ def plan(source, selected=None, opener=releases.request):
             if row.get('draft') is True:
                 continue
             rows.append(row)
-            if len(rows) > MAX_RELEASES:
-                raise ValueError('More than 20 releases; select groups on the release catalog')
+            if len(rows) > MAX_ALL_RELEASES:
+                raise ValueError('More than 100 releases; select groups on the release catalog')
     ids = [int(releases.asset_id(row['id'])) for row in rows]
     if len(set(ids)) != len(ids):
         raise ValueError('Duplicate upstream release ID')

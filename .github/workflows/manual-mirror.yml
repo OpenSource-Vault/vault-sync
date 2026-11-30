@@ -1,0 +1,61 @@
+name: Manual protected mirror
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Public upstream OWNER/REPO"
+        required: true
+        type: string
+      target:
+        description: "Existing private mirror repository name (mirror-...)"
+        required: true
+        type: string
+      publish:
+        description: "Actually publish (false = validate and clone only)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: vault-manual-mirror
+  cancel-in-progress: false
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test protection rules
+        run: python3 -m unittest discover -s tests -v
+      - name: Validate inputs and clone public source
+        env:
+          SOURCE: ${{ inputs.source }}
+          TARGET: ${{ inputs.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$ ]]
+          [[ "$TARGET" =~ ^mirror-[A-Za-z0-9_.-]+$ ]]
+          [[ "${SOURCE,,}" != "opensource-vault/${TARGET,,}" ]]
+          python3 scripts/backup.py "https://github.com/$SOURCE.git" "$RUNNER_TEMP/snapshot.git"
+          git -C "$RUNNER_TEMP/snapshot.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags > "$RUNNER_TEMP/refs.txt"
+          test -s "$RUNNER_TEMP/refs.txt"
+          echo "Validated branch and tag count: $(wc -l < "$RUNNER_TEMP/refs.txt")" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify destination and publish
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+          TARGET: ${{ inputs.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          gh api "repos/OpenSource-Vault/$TARGET" | jq -e '.private == true and .fork == false and .archived == false and (.owner.login | ascii_downcase) == "opensource-vault"' >/dev/null
+          gh api "repos/OpenSource-Vault/$TARGET/actions/permissions" | jq -e '.enabled == false' >/dev/null
+          gh auth setup-git --hostname github.com
+          python3 scripts/publish.py "$RUNNER_TEMP/snapshot.git" "https://github.com/OpenSource-Vault/$TARGET.git"
+          echo "Published branches and tags without forced updates or deletions." >> "$GITHUB_STEP_SUMMARY"

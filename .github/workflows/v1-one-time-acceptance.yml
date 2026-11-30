@@ -55,3 +55,26 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/release_recovery.py xanerix/guoapp mirror-xanerix-guoapp-bf363d38248d322c repovault-archive-46369035805-1-r444400764-a744159520
+      - name: Verify real selected-asset reuse without remote writes
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import sys, json
+          sys.path.insert(0, 'scripts')
+          import archive_catalog, release_batch
+          source='xanerix/guoapp'
+          target='mirror-xanerix-guoapp-bf363d38248d322c'
+          root='repovault-archive-999999999999-1'
+          catalog=archive_catalog.Catalog(source,target)
+          def forbid_download(*args,**kwargs):
+              raise AssertionError('Already saved attachment must not be downloaded')
+          def no_remote_write(source,target,dest,tag,title=None):
+              assert tag==root, 'Unexpected attachment write'
+              return {'state':'published','url':'dry-run-only'}
+          report=release_batch.archive_batch(source,target,root,[444400764],publish=True,publisher=no_remote_write,backup=forbid_download,catalog=catalog,selected_asset=744159520)
+          part=report['batch_results'][0]['parts'][0]
+          assert part['state']=='reused' and report['reused_parts']==1 and part['asset_id']==744159520
+          print(json.dumps({'state':'verified_reuse_read_only','reused_parts':1,'downloaded':0,'uploaded':0}))
+          PY

@@ -23,3 +23,14 @@ python3 scripts/lfs_inventory.py /path/to/local-git-mirror --objects /path/to/lf
 ```
 
 需安装 Git LFS。清点可见 Git 引用及历史中的 LFS 指针，校验已经下载的实际对象 SHA-256，明确报告缺失/损坏；不自动 fetch/upload，不保证已丢失引用的对象能发现。真实 LFS 对象持久化及远程恢复尚未完成，需先选择存储和流量预算。普通 Git 镜像只保存 LFS 指针。真实 Release 上传与下载恢复也仍待验收。
+
+### 已下载 LFS 对象的离线归档与恢复
+
+在可信本地文件系统中运行（需支持硬链接）：
+
+```sh
+python3 scripts/lfs_archive.py backup /path/to/local-git-mirror /path/to/lfs/objects /path/to/new-lfs-archive
+python3 scripts/lfs_archive.py restore /path/to/new-lfs-archive /path/to/new-lfs-objects
+```
+
+默认总预算 512 MiB，缺少或损坏任意对象则失败，不生成完整清单。恢复只写入新目录，校验 SHA-256，用户自行将已验证对象导入可信 Git LFS 环境。此功能不下载或上传 LFS 对象，也未完成远端存储验收。

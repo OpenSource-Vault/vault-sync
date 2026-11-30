@@ -49,7 +49,7 @@ def identity(source, target, call=api):
 def flat_name(relative):
     if not re.fullmatch(r'assets/[1-9][0-9]*/[1-9][0-9]*', relative):
         raise ValueError('Invalid asset path')
-    return 'asset-' + relative.removeprefix('assets/').replace('/', '-') + '.bin'
+    return 'asset-' + relative[len('assets/'):].replace('/', '-') + '.bin'
 
 
 def expected_files(root):

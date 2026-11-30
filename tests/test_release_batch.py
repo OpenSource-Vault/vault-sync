@@ -59,3 +59,30 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(downloaded,[3]);self.assertEqual(saved,['repovault-archive-2-1-r1-a3','repovault-archive-2-1'])
         self.assertEqual(result['batch_results'][0]['state'],'complete')
         self.assertEqual(result['reused_parts'],1)
+
+    def test_single_asset_reuses_only_selected_identity(self):
+        digest=hashlib.sha256(b'abc').hexdigest()
+        def opener(url):
+            if '/assets?' in url:
+                data=[{'id':2,'size':3,'digest':'sha256:'+digest},{'id':3,'size':4}]
+            else:
+                data={'id':1,'tag_name':'v1','draft':False}
+            return io.BytesIO(json.dumps(data).encode())
+        class Catalog:
+            def has_candidates(self,rid,aid): return True
+            def match(self,rid,asset,digest=None):
+                assert rid==1 and asset['id']==2
+                return {'url':'https://github.com/example/mirror/releases/tag/old','sha256':'a'*64}
+        saved=[]
+        def publish(source,target,dest,tag,title=None):
+            saved.append(tag);return {'state':'published','url':'https://github.com/example/mirror/releases/tag/'+tag}
+        def no_download(*args,**kwargs): raise AssertionError('Reused asset must not download')
+        source='example/project';target=remote_archive.target_name(source)
+        result=release_batch.archive_batch(source,target,'repovault-archive-3-1',[1],opener=opener,publisher=publish,backup=no_download,verify_identity=lambda *a:None,catalog=Catalog(),selected_asset=2)
+        self.assertEqual(result['reused_parts'],1)
+        self.assertEqual(result['scope']['selected_asset'],2)
+        self.assertEqual(saved,['repovault-archive-3-1'])
+        self.assertEqual(result['batch_results'][0]['parts'][0]['asset_id'],2)
+        self.assertEqual(result['batch_results'][0]['state'],'complete')
+        with self.assertRaises(ValueError):
+            release_batch.archive_batch(source,target,'repovault-archive-3-1',publish=False,selected_asset=2)

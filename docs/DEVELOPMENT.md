@@ -50,3 +50,7 @@ OpenSource Index 正式纳入 RepoVault 稳定版范围。D1 为实时业务数�
 ## v1.0.0 发布候选收尾（2026-11-30）
 已具备独立 Git 恢复及发行附件逐字节恢复工作流，历史正式推送成功，发行批次部分归档；最新 Python 完整测试、真实续备及两种恢复仍待执行。
 以 [统一验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-ACCEPTANCE.md) 为当前状态；此前各阶段说明为历史记录。未触发真实任务、扩权或付费，保留正式版验收门槛。
+
+
+## v1.0.0 最终加固
+统一单附件、单版本及多版本入口，单附件也经过远端目录核验，明确 selected_asset 范围。历史归档保留。此前真实 run 46410895692 使用 42b0d05，36 项 Python 测试全通过并完成正式增量推送；新增测试待 CI。

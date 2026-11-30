@@ -45,13 +45,17 @@ def plan(source, selected=None, opener=releases.request):
 
 def archive_batch(source, target, run_tag, selected=None, publish=True,
                   opener=releases.request, publisher=remote_archive.publish,
-                  backup=releases.backup, verify_identity=remote_archive.identity, catalog=None):
+                  backup=releases.backup, verify_identity=remote_archive.identity, catalog=None, selected_asset=None):
     if remote_archive.target_name(source) != target:
         raise ValueError('Target identity mismatch')
     if not re.fullmatch(r'repovault-archive-[1-9][0-9]*-[1-9][0-9]*', run_tag):
         raise ValueError('Invalid run tag')
     if selected and (len(selected) > MAX_RELEASES or len(set(selected)) != len(selected)):
         raise ValueError('Invalid selection')
+    if selected_asset is not None:
+        releases.asset_id(selected_asset)
+        if not selected or len(selected) != 1:
+            raise ValueError('Asset selection requires exactly one release')
     if publish:
         verify_identity(source, target)
     if os.environ.get('GH_TOKEN') and opener is releases.request:
@@ -73,6 +77,10 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
         try:
             release_opener = releases.cached_metadata(opener)
             assets = list(releases.pages(base + '/' + str(rid) + '/assets', release_opener))
+            if selected_asset is not None:
+                assets = [a for a in assets if a.get('id') == selected_asset]
+                if len(assets) != 1:
+                    raise ValueError('Selected asset unavailable or duplicate')
             if len(assets) > 200:
                 raise ValueError('More than 200 assets in one release; select individual files')
             asset_ids = [int(releases.asset_id(a['id'])) for a in assets]
@@ -84,7 +92,7 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
             asset_map = {a['id']: a for a in assets}
             # Split when previous copies exist: only missing/changed files are uploaded.
             has_previous = catalog is not None and any(catalog.has_candidates(rid, a['id']) for a in assets)
-            if not has_previous and total <= PER_SNAPSHOT and len(assets) <= 99:
+            if selected_asset is None and not has_previous and total <= PER_SNAPSHOT and len(assets) <= 99:
                 parts = [(None, total)]
             else:
                 parts = [(a['id'], a['size']) for a in assets]
@@ -141,7 +149,7 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
             if is_rate_limited(exc): rate_limited = True
         print(json.dumps(entry, ensure_ascii=False), flush=True)
     report = {'version': 1, 'source': source, 'releases': [{k: row.get(k) for k in ('id', 'tag_name', 'name', 'published_at')} for row in rows],
-              'files': [], 'scope': {'kind': 'release_batch_index', 'selected_ids': selected},
+              'files': [], 'scope': {'kind': 'release_batch_index', 'selected_ids': selected, 'selected_asset': selected_asset},
               'batch_results': results, 'inventory_version': 1,
               'coverage': 'asset_bytes', 'reused_parts': sum(p['state'] == 'reused' for e in results for p in e['parts'])}
     if publish and rows:
@@ -160,13 +168,14 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('source'); p.add_argument('target'); p.add_argument('tag')
     p.add_argument('--ids', default='')
+    p.add_argument('--asset-id', type=int)
     p.add_argument('--publish', action='store_true')
     a = p.parse_args()
     if a.ids and not re.fullmatch(r'[1-9][0-9]*(?:,[1-9][0-9]*)*', a.ids):
         p.error('Invalid release IDs')
     ids = [int(x) for x in a.ids.split(',')] if a.ids else None
     catalog = archive_catalog.Catalog(a.source, a.target) if a.publish else None
-    report = archive_batch(a.source, a.target, a.tag, ids, a.publish, catalog=catalog)
+    report = archive_batch(a.source, a.target, a.tag, ids, a.publish, catalog=catalog, selected_asset=a.asset_id)
     result = {'index_url': report.get('index_url'), 'results': report['batch_results']}
     print(json.dumps(result, ensure_ascii=False))
     if any(r['state'] != 'complete' for r in result['results']):

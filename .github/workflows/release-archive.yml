@@ -46,44 +46,25 @@ jobs:
           persist-credentials: false
       - name: Test archive safeguards
         run: python3 -m unittest discover -s tests -v
-      - name: Archive releases sequentially
-        if: ${{ inputs.release_id == '' && inputs.asset_id == '' }}
+      - name: Archive selected scope with verified reuse
         env:
           GH_TOKEN: ${{ inputs.publish && secrets.VAULT_MIRROR_TOKEN || '' }}
           SOURCE: ${{ inputs.source }}
           TARGET: ${{ inputs.target }}
           BATCH_IDS: ${{ inputs.batch_ids }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          ASSET_ID: ${{ inputs.asset_id }}
           PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           args=()
+          if [[ -n "$RELEASE_ID" ]]; then
+            [[ -z "$BATCH_IDS" && "$RELEASE_ID" =~ ^[1-9][0-9]{0,15}$ ]]
+            BATCH_IDS="$RELEASE_ID"
+          fi
+          if [[ -n "$ASSET_ID" ]]; then
+            [[ -n "$RELEASE_ID" && "$ASSET_ID" =~ ^[1-9][0-9]{0,15}$ ]]
+            args+=(--asset-id "$ASSET_ID")
+          fi
           if [[ "$PUBLISH" == true ]]; then test -n "$GH_TOKEN"; args+=(--publish); fi
           python3 scripts/release_batch.py "$SOURCE" "$TARGET" "repovault-archive-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --ids "$BATCH_IDS" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Download bounded public Release snapshot
-        if: ${{ inputs.release_id != '' || inputs.asset_id != '' }}
-        env:
-          GH_TOKEN: ${{ inputs.publish && secrets.VAULT_MIRROR_TOKEN || '' }}
-          SOURCE: ${{ inputs.source }}
-          TARGET: ${{ inputs.target }}
-          RELEASE_ID: ${{ inputs.release_id }}
-          ASSET_ID: ${{ inputs.asset_id }}
-        run: |
-          set -euo pipefail
-          python3 -c 'import sys; sys.path.insert(0,"scripts"); from remote_archive import target_name; assert target_name(sys.argv[1]) == sys.argv[2]' "$SOURCE" "$TARGET"
-          args=()
-          if [[ -n "$RELEASE_ID" ]]; then [[ "$RELEASE_ID" =~ ^[1-9][0-9]{0,15}$ ]]; args+=(--release-id "$RELEASE_ID"); fi
-          if [[ -n "$ASSET_ID" ]]; then [[ -n "$RELEASE_ID" && "$ASSET_ID" =~ ^[1-9][0-9]{0,15}$ ]]; args+=(--asset-id "$ASSET_ID"); fi
-          python3 scripts/releases.py backup "$SOURCE" "$RUNNER_TEMP/release-snapshot" "${args[@]}"
-      - name: Persist verified snapshot in private mirror Release
-        if: ${{ inputs.publish && inputs.release_id != '' }}
-        env:
-          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
-          SOURCE: ${{ inputs.source }}
-          TARGET: ${{ inputs.target }}
-        run: |
-          set -euo pipefail
-          test -n "$GH_TOKEN"
-          python3 scripts/remote_archive.py publish "$SOURCE" "$TARGET" "$RUNNER_TEMP/release-snapshot" "repovault-archive-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Validation only
-        if: ${{ !inputs.publish && inputs.release_id != '' }}
-        run: echo "Download verified; no persistent archive was created." >> "$GITHUB_STEP_SUMMARY"

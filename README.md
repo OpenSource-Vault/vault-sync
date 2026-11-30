@@ -1,30 +1,103 @@
+<div align="center">
+
 # Vault Sync
 
-OpenSource-Vault 的独立 Git 镜像与恢复工具。
+**独立镜像 · 历史快照 · 发行资源备份**
 
-## 当前能力
-- 完整 Git 镜像克隆及 fsck 检查。
-- 非强制、原子推送分支及标签，不删除目标已有引用。
-- 本地快照恢复，拒绝覆盖已有目录。
-- GitHub Actions 手动镜像工作流，默认仅克隆和检查，不发布。
+尽可能保留有权备份的开源项目，即使其上游不再可访问。
 
-## 本地运行
-```sh
-python3 -m unittest discover -s tests -v
-python3 scripts/sync.py https://github.com/OWNER/REPO.git https://github.com/OpenSource-Vault/mirror-OWNER-REPO.git /path/to/snapshots
+`Python` · `Git` · `SHA-256` · `GitHub Actions`
+
+[核心功能](#核心功能) · [使用教程](#使用教程) · [开发状态](#开发状态) · [开发日记](docs/DEVELOPMENT.md)
+
+</div>
+
+> **当前状态：开发预览。** 本地工具与手动工作流已编写；远程镜像、真实发行下载及永久云端备份尚未验收。
+
+## 核心功能
+
+| 功能 | 说明 |
+| :-- | :-- |
+| Git 镜像 | 镜像克隆及 Git 完整性检查 |
+| 安全推送 | 原子、非强制推送分支和标签，不主动删除目标引用 |
+| 本地恢复 | 从独立快照恢复，禁止覆盖已有目录 |
+| 上游检测 | 区分可访问、不可访问及检查失败 |
+| Release 备份 | 公开发行信息、附件与 SHA-256 清单 |
+| 内容归档 | 按文件内容去重，保留各历史清单，离线恢复 |
+| 手动工作流 | 默认仅验证和克隆；正式发布须显式选择 |
+
+## 备份流程
+
+```mermaid
+flowchart TD
+  A["原始仓库"] --> B["本地 Git 镜像与 fsck"]
+  B --> C["非强制推送分支与标签"]
+  C --> D["独立私有镜像"]
+  A --> E["Release 元数据与附件"]
+  E --> F["SHA-256 校验"]
+  F --> G["持久本地归档"]
+  G --> H["离线恢复"]
 ```
-目标必须是有权写入的独立私有仓库，并关闭 Actions。仅备份有权复制的项目。使用 Git 凭据，不在 URL 内写 token。
 
-## 云端运行
-参考 [手动镜像配置](docs/MANUAL-MIRROR.md)。尚未实际运行 GitHub 远程验收，未启用定时任务。
+## 使用教程
 
-## 范围
-远程镜像仅推送分支和标签；不自动备份 Releases（可用独立本地工具）、LFS 实际对象、Wiki、Issue、PR 或被改写后不再可达的对象。Runner 本地临时快照并非永久存储。开发日记见 docs/DEVELOPMENT.md。
+环境：Python 3.8+、Git，归档使用支持硬链接的可信持久文件系统。
 
-## 发行附件备份
+### 1. Git 镜像
 
-新增 `scripts/releases.py`，支持公开 Release 元数据、附件及 SHA-256 清单的本地备份和校验。详见 [Release 备份](docs/RELEASE-BACKUP.md)。尚未接入持久云端存储。
+```bash
+python3 scripts/backup.py https://github.com/OWNER/REPO.git /path/to/new-snapshot
+python3 scripts/publish.py /path/to/new-snapshot https://github.com/OpenSource-Vault/mirror-OWNER-REPO.git
+```
 
-## 本地历史归档与去重
+先创建独立空私有目标仓库并关闭其 Actions；不要使用 Fork 作为目标。使用 Git 安全凭据，不将 Token 写入 URL。
 
-使用 `scripts/archive.py` 将 Release 快照导入内容寻址归档，相同 SHA-256 文件仅保留一份，独立清单保留各版本，支持离线恢复。详见 [本地归档](docs/ARCHIVE.md)。要求持久、可信且支持硬链接的本地文件系统；尚未接入云端存储。
+### 2. 发行文件备份
+
+```bash
+python3 scripts/releases.py backup OWNER/REPO /path/to/new-release
+python3 scripts/releases.py verify /path/to/new-release
+```
+
+默认附件总预算 512 MiB，可通过 --max-bytes 调整。当前仅支持公开上游。
+
+### 3. 历史归档和离线恢复
+
+```bash
+python3 scripts/archive.py ingest /path/to/new-release /path/to/vault project-v1
+python3 scripts/archive.py restore /path/to/vault project-v1 /path/to/restored
+```
+
+整个 objects 与 snapshots 目录必须一起保留。
+
+### 4. GitHub Actions
+
+参考 [手动镜像配置](docs/MANUAL-MIRROR.md)。工作流默认 publish=false，不推送。跨仓库凭据必须单独配置；运行前检查组织额度。
+
+## 开发状态
+
+| 数据 | 当前覆盖情况 |
+| :-- | :-- |
+| Git 分支与标签 | 候选代码已实现 |
+| Git 历史 | 保存可达历史；非强制推送 |
+| Release 及附件 | 本地候选工具 |
+| Git LFS 实际对象 | 尚未实现 |
+| Wiki / Issues / PR | 尚未实现 |
+| 永久云端附件存储 | 尚未实现 |
+| 定时自动同步 | 尚未启用 |
+
+普通 Git 镜像不是全部 GitHub 数据的完整备份。Runner 临时文件不是永久存储；不可访问也不一定意味着上游已删除。
+
+## 测试与文档
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+[自动化安全规范](docs/AUTOMATION.md) · [发行备份](docs/RELEASE-BACKUP.md) · [本地归档](docs/ARCHIVE.md) · [开发日记](docs/DEVELOPMENT.md)
+
+## 相关项目
+
+[RepoVault](https://github.com/OpenSource-Vault/repovault) — 管理入口 · [OpenSource Index](https://github.com/OpenSource-Vault/opensource-index) — 项目索引。
+
+仅备份有权复制的资源，保留原作者与许可证，不运行上游代码，不擅自启用付费服务。

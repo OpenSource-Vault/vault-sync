@@ -3,6 +3,8 @@ import argparse
 import hashlib
 import json
 import pathlib
+import os
+import io
 import re
 import urllib.parse
 import urllib.request
@@ -24,7 +26,40 @@ class Redirect(urllib.request.HTTPRedirectHandler):
 
 def request(url):
     check_url(url)
-    return urllib.request.build_opener(Redirect()).open(urllib.request.Request(url, headers={'User-Agent': 'VaultSync', 'Accept': 'application/vnd.github+json'}), timeout=30)
+    req = urllib.request.Request(url, headers={'User-Agent': 'VaultSync', 'Accept': 'application/vnd.github+json'})
+    # Only send the existing workflow credential to the GitHub API, never to asset hosts.
+    # Unredirected headers are not copied by HTTPRedirectHandler.
+    token = os.environ.get('GH_TOKEN', '').strip()
+    if urllib.parse.urlsplit(url).hostname == 'api.github.com' and token:
+        if not re.fullmatch(r'[A-Za-z0-9_-]{20,1024}', token):
+            raise ValueError('Invalid GitHub token format')
+        req.add_unredirected_header('Authorization', 'Bearer ' + token)
+    return urllib.request.build_opener(Redirect()).open(req, timeout=30)
+
+
+def verify_public(repo, opener=request):
+    with opener('https://api.github.com/repos/' + repo) as response:
+        data = json.loads(response.read(1024 * 1024 + 1))
+    if data.get('private') is not False or str(data.get('full_name', '')).lower() != repo.lower():
+        raise ValueError('Source is not the expected public repository')
+
+
+def cached_metadata(opener):
+    # Cache only bounded metadata per release, never attachment content.
+    cache = {}
+    def open_url(url):
+        if urllib.parse.urlsplit(url).hostname != 'api.github.com':
+            return opener(url)
+        if url not in cache:
+            with opener(url) as response:
+                data = response.read(16 * 1024 * 1024 + 1)
+            if len(data) > 16 * 1024 * 1024:
+                raise ValueError('Metadata response exceeds limit')
+            if len(cache) >= 8:
+                raise ValueError('Metadata cache limit exceeded')
+            cache[url] = data
+        return io.BytesIO(cache[url])
+    return open_url
 
 
 def pages(url, opener):
@@ -155,6 +190,7 @@ def main():
     v.add_argument('destination')
     a = parser.parse_args()
     if a.command == 'backup':
+        if os.environ.get('GH_TOKEN'): verify_public(a.repo)
         backup(a.repo, a.destination, a.max_bytes, release_id=a.release_id, selected_asset=a.asset_id)
     print('Verified assets:', verify(a.destination))
 

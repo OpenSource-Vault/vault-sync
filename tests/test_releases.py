@@ -80,3 +80,21 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Selected asset'):
             backup('example/project', self.dest, 1000, open_selected, release_id=1, selected_asset=999)
         self.assertFalse((self.dest/'manifest.json').exists())
+
+
+class MetadataCacheTests(unittest.TestCase):
+    def test_cache_metadata_but_not_asset_bytes(self):
+        import io
+        from releases import cached_metadata
+        calls = []
+        def opener(url):
+            calls.append(url)
+            return io.BytesIO(b'[]')
+        read = cached_metadata(opener)
+        api = 'https://api.github.com/repos/example/project/releases/1/assets?per_page=100&page=1'
+        asset = 'https://github.com/example/project/releases/download/v1/a.zip'
+        for _ in range(3):
+            with read(api) as f: self.assertEqual(f.read(), b'[]')
+            with read(asset) as f: self.assertEqual(f.read(), b'[]')
+        self.assertEqual(calls.count(api), 1)
+        self.assertEqual(calls.count(asset), 3)

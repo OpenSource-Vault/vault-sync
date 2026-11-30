@@ -4,6 +4,7 @@ import json
 import pathlib
 import re
 import tempfile
+import os
 import releases
 import remote_archive
 
@@ -47,6 +48,8 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
         raise ValueError('Invalid selection')
     if publish:
         verify_identity(source, target)
+    if os.environ.get('GH_TOKEN') and opener is releases.request:
+        releases.verify_public(source, opener)
     rows = plan(source, selected, opener)
     results = []
     budget = MAX_TOTAL
@@ -57,7 +60,8 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
         entry = {'release_id': rid, 'tag': label, 'parts': [], 'state': 'failed'}
         results.append(entry)
         try:
-            assets = list(releases.pages(base + '/' + str(rid) + '/assets', opener))
+            release_opener = releases.cached_metadata(opener)
+            assets = list(releases.pages(base + '/' + str(rid) + '/assets', release_opener))
             if len(assets) > 200:
                 raise ValueError('More than 200 assets in one release; select individual files')
             asset_ids = [int(releases.asset_id(a['id'])) for a in assets]
@@ -80,7 +84,7 @@ def archive_batch(source, target, run_tag, selected=None, publish=True,
                 try:
                     with tempfile.TemporaryDirectory(prefix='repovault-release-') as tmp:
                         dest = pathlib.Path(tmp) / 'snapshot'
-                        data = backup(source, dest, min(PER_SNAPSHOT, budget + size), opener,
+                        data = backup(source, dest, min(PER_SNAPSHOT, budget + size), release_opener,
                                       release_id=rid, selected_asset=aid)
                         releases.verify(dest)
                         expected = set(asset_ids) if aid is None else {aid}

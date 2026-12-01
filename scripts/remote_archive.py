@@ -52,6 +52,51 @@ def flat_name(relative):
     return 'asset-' + relative[len('assets/'):].replace('/', '-') + '.bin'
 
 
+def safe_original_name(name):
+    return (isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,179}', name)
+            and not name.endswith('.') and name.lower() != 'manifest.json'
+            and not re.fullmatch(r'asset-[1-9][0-9]*-[1-9][0-9]*\.bin', name, re.I)
+            and name.split('.')[0].upper() not in {'CON','PRN','AUX','NUL',*[f'COM{i}' for i in range(1,10)],*[f'LPT{i}' for i in range(1,10)]})
+
+
+def stored_name(item):
+    legacy = flat_name(item['path'])
+    if 'archive_name' not in item:
+        return legacy
+    name = item['archive_name']
+    if not safe_original_name(name) or not isinstance(item.get('asset'), dict) or item['asset'].get('name') != name:
+        raise ValueError('Invalid original archive filename mapping')
+    return name
+
+
+def validate_names(files):
+    paths, names = set(), set()
+    for item in files:
+        name = stored_name(item)
+        if item['path'] in paths or name.lower() in names:
+            raise ValueError('Duplicate archive path or filename')
+        paths.add(item['path'])
+        names.add(name.lower())
+
+
+def with_original_names(data, tag):
+    # Only use exact names in a single upstream release snapshot; batch indexes stay unchanged.
+    scope = re.fullmatch(r'repovault-archive-[1-9][0-9]*-[1-9][0-9]*-r([1-9][0-9]*)(?:-a([1-9][0-9]*))?', tag)
+    if not scope or any(not f['path'].startswith('assets/'+scope[1]+'/') for f in data['files']):
+        return data
+    counts = {}
+    for f in data['files']:
+        name = f.get('asset', {}).get('name') if isinstance(f.get('asset'), dict) else None
+        if safe_original_name(name):
+            counts[name.lower()] = counts.get(name.lower(), 0) + 1
+    for f in data['files']:
+        name = f.get('asset', {}).get('name') if isinstance(f.get('asset'), dict) else None
+        if safe_original_name(name) and counts[name.lower()] == 1:
+            f['archive_name'] = name
+    validate_names(data['files'])
+    return data
+
+
 def expected_files(root):
     releases.verify(root)
     manifest = root / 'manifest.json'
@@ -60,9 +105,10 @@ def expected_files(root):
     data = json.loads(manifest.read_text(encoding='utf-8'))
     if len(data['files']) > 99 or sum(x['size'] for x in data['files']) > 512 * 1024 * 1024:
         raise ValueError('Snapshot exceeds remote archive budget')
+    validate_names(data['files'])
     result = {'manifest.json': (manifest, manifest.stat().st_size, releases.digest_file(manifest))}
     for item in data['files']:
-        result[flat_name(item['path'])] = (root / item['path'], item['size'], item['sha256'])
+        result[stored_name(item)] = (root / item['path'], item['size'], item['sha256'])
     return data, result
 
 
@@ -81,13 +127,29 @@ def verify_remote(base, rid, expected, call=api):
         seen.add(name)
 
 
-def publish(source, target, snapshot, tag, call=api, title=None):
+def publish(source, target, snapshot, tag, call=api, title=None, original_names=None):
     if not re.fullmatch(r'repovault-archive-[1-9][0-9]*-[1-9][0-9]*(?:-r[1-9][0-9]*(?:-a[1-9][0-9]*)?)?', tag):
         raise ValueError('Invalid archive tag')
     root = pathlib.Path(snapshot).resolve(strict=True)
     data, expected = expected_files(root)
     if data['source'].lower() != source:
         raise ValueError('Snapshot source mismatch')
+    enabled = original_names if original_names is not None else os.environ.get('VAULT_ORIGINAL_NAMES') == 'true'
+    if enabled and data['files']:
+        data = with_original_names(data, tag)
+        with tempfile.TemporaryDirectory(prefix='repovault-named-manifest-') as tmp:
+            manifest = pathlib.Path(tmp) / 'manifest.json'
+            manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+            if manifest.stat().st_size > 8 * 1024 * 1024:
+                raise ValueError('Manifest exceeds 8 MiB')
+            expected = {'manifest.json': (manifest, manifest.stat().st_size, releases.digest_file(manifest))}
+            for item in data['files']:
+                expected[stored_name(item)] = (root / item['path'], item['size'], item['sha256'])
+            return publish_expected(source, target, data, expected, tag, call, title)
+    return publish_expected(source, target, data, expected, tag, call, title)
+
+
+def publish_expected(source, target, data, expected, tag, call, title):
     if not data['releases']:
         return {'state': 'no_releases', 'files': 0}
     base, repo = identity(source, target, call)
@@ -132,9 +194,10 @@ def restore(download, destination):
     manifest = json.loads(raw)
     if manifest.get('version') != 1 or not isinstance(manifest.get('files'), list) or len(manifest['files']) > 99:
         raise ValueError('Invalid snapshot')
+    validate_names(manifest['files'])
     seen = set()
     for item in manifest['files']:
-        name = flat_name(item['path'])
+        name = stored_name(item)
         file = root / name
         if name in seen or file.resolve() != file or not file.is_file() or file.stat().st_size != item['size'] or releases.digest_file(file) != item['sha256']:
             raise ValueError('Missing or corrupt object')
@@ -144,7 +207,7 @@ def restore(download, destination):
     for item in manifest['files']:
         path = dest / item['path']
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open('xb') as out, (root / flat_name(item['path'])).open('rb') as inp:
+        with path.open('xb') as out, (root / stored_name(item)).open('rb') as inp:
             shutil.copyfileobj(inp, out)
     with (dest / 'manifest.json').open('xb') as out:
         out.write(raw)

@@ -50,3 +50,12 @@ class RecoveryTests(unittest.TestCase):
     def test_refuses_unsafe_path(self):
         self.manifest['files'][0]['path']='../../outside'
         with self.assertRaisesRegex(ValueError,'path'): self.run_recovery()
+
+
+    def test_named_archive_independent_recovery(self):
+        f=self.manifest['files'][0]
+        f['asset']={'id':3,'size':3,'name':'app.ipa'}
+        f['archive_name']='app.ipa'
+        self.files=lambda:{'manifest.json':json.dumps(self.manifest).encode(),'app.ipa':self.data}
+        self.assertEqual(self.run_recovery()['state'],'restored_and_verified')
+        self.assertIn('app.ipa',self.downloaded)

@@ -61,3 +61,16 @@ class CatalogTests(unittest.TestCase):
         def unavailable(*args): raise OSError('network')
         c.download=unavailable
         with self.assertRaises(OSError): c.match(1,{'id':2,'size':3,'digest':'sha256:'+self.sha})
+
+
+    def test_named_archive_reused_by_ids_not_filename(self):
+        data=json.loads(self.raw)
+        data['files'][0]['asset']['name']='app.ipa'
+        data['files'][0]['archive_name']='app.ipa'
+        self.raw=json.dumps(data).encode()
+        self.assets[0].update(size=len(self.raw),digest='sha256:'+hashlib.sha256(self.raw).hexdigest())
+        self.assets[1]['name']='app.ipa'
+        c=self.catalog()
+        self.assertTrue(c.has_candidates(1,2))
+        self.assertEqual(c.match(1,{'id':2,'size':3,'digest':'sha256:'+self.sha})['archive_asset_id'],9)
+        self.assertIsNone(c.match(1,{'id':3,'size':3,'digest':'sha256:'+self.sha}))

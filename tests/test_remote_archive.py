@@ -120,3 +120,44 @@ class RemoteArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'already exists'):
             publish('example/project', self.target, self.snapshot, self.tag, call)
         self.assertEqual(self.uploaded, [])
+
+
+    def test_opt_in_original_name_preserves_bytes_and_manifest(self):
+        item = self.manifest['files'][0]
+        item['asset'] = {'id': 2, 'size': 5, 'name': 'Hongguo-1.3.41-75-unsigned.ipa'}
+        original = json.dumps(self.manifest)
+        (self.snapshot/'manifest.json').write_text(original)
+        self.tag += '-r1'
+        result = publish('example/project', self.target, self.snapshot, self.tag, self.call, original_names=True)
+        self.assertEqual(result['state'], 'published')
+        self.assertEqual({x['name'] for x in self.uploaded}, {'manifest.json', item['asset']['name']})
+        self.assertEqual((self.snapshot/'manifest.json').read_text(), original)
+
+    def test_named_restore_and_unsafe_fallback(self):
+        from remote_archive import with_original_names, stored_name
+        f = self.manifest['files'][0]
+        f['asset'] = {'name':'app.ipa'}
+        with_original_names(self.manifest, self.tag+'-r1')
+        self.assertEqual(stored_name(f), 'app.ipa')
+        incoming = self.root/'named'
+        incoming.mkdir()
+        (incoming/'manifest.json').write_text(json.dumps(self.manifest))
+        (incoming/'app.ipa').write_bytes(b'asset')
+        self.assertEqual(restore(incoming, self.root/'named-restore'),1)
+        del f['archive_name']
+        for name in ('../app.ipa','manifest.json','CON.zip','asset-1-2.bin','a*.ipa'):
+            f['asset']['name']=name
+            with_original_names(self.manifest,self.tag+'-r1')
+            self.assertEqual(stored_name(f),'asset-1-2.bin')
+        f['archive_name']='../app.ipa'
+        with self.assertRaises(ValueError):
+            stored_name(f)
+
+    def test_case_insensitive_duplicate_names_fall_back(self):
+        from remote_archive import with_original_names, stored_name
+        a=self.manifest['files'][0]
+        a['asset']={'name':'APP.ipa'}
+        b={**a,'path':'assets/1/3','asset':{'name':'app.ipa'}}
+        self.manifest['files'].append(b)
+        with_original_names(self.manifest,self.tag+'-r1')
+        self.assertEqual([stored_name(x) for x in self.manifest['files']],['asset-1-2.bin','asset-1-3.bin'])

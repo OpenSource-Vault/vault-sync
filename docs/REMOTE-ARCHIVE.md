@@ -53,3 +53,8 @@ python3 scripts/lfs_archive.py restore /path/to/new-lfs-archive /path/to/new-lfs
 
 
 单附件与指定单版统一进入批次执行器，按确切发行/附件 ID 核验复用；保留根批次索引及子快照。只有被选附件参与覆盖范围，未选附件不计入成功。旧直接工作流的历史不改动。
+
+
+## v1.2.6 original filenames (candidate, opt-in)
+
+New single-release archives may use the safe exact upstream filename when `original_names` is explicitly enabled. The manifest records `archive_name` equal to `asset.name`; identity remains release ID, asset ID, size and SHA-256. Unsafe, reserved, duplicate or non-ASCII names use the legacy ID `.bin` fallback. Legacy archives are read without changes; named and legacy copies are both eligible for verified reuse and independent recovery. The writer defaults off until compatible RepoVault readers are deployed and real acceptance is authorized. Existing releases are never renamed or reuploaded merely for naming.

@@ -16,8 +16,12 @@ MAX_MANIFEST = 8 * 1024 * 1024
 MAX_BYTES = 512 * 1024 * 1024
 
 
+def allowed_name(name):
+    return isinstance(name, str) and (re.fullmatch(r'manifest\.json|asset-[1-9][0-9]*-[1-9][0-9]*\.bin', name) or remote_archive.safe_original_name(name))
+
+
 def download(target, tag, name, folder, limit):
-    if not TAG.fullmatch(tag) or not re.fullmatch(r'manifest\.json|asset-[1-9][0-9]*-[1-9][0-9]*\.bin', name):
+    if not TAG.fullmatch(tag) or not allowed_name(name):
         raise ValueError('Invalid recovery filename or tag')
     def bound():
         # Hosted Linux runner: enforce a per-file ceiling even if remote metadata changes.
@@ -66,9 +70,10 @@ def recover(source, target, tag, call=remote_archive.api, fetch=download):
             raise ValueError('Manifest source or version mismatch')
         if data.get('scope', {}).get('kind') == 'release_batch_index' or not data['files']:
             raise ValueError('Choose a published snapshot with actual attachments, not an index')
+        remote_archive.validate_names(data['files'])
         names = {}
         for f in data['files']:
-            name = remote_archive.flat_name(f['path'])
+            name = remote_archive.stored_name(f)
             if name in names or type(f.get('size')) is not int or f['size'] < 0 or not isinstance(f.get('sha256'), str):
                 raise ValueError('Invalid file entry')
             names[name] = (f['size'], 'sha256:' + f['sha256'])

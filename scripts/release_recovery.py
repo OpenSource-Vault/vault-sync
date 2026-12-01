@@ -45,7 +45,7 @@ def recover(source, target, tag, call=remote_archive.api, fetch=download):
     items = {}
     for a in assets:
         name, size, digest = a.get('name'), a.get('size'), a.get('digest')
-        if (not isinstance(name, str) or not re.fullmatch(r'manifest\.json|asset-[1-9][0-9]*-[1-9][0-9]*\.bin', name)
+        if (not isinstance(name, str) or not allowed_name(name)
                 or name in items or type(size) is not int or size < 0
                 or not isinstance(digest, str) or not SHA.fullmatch(digest) or a.get('state') != 'uploaded'):
             raise ValueError('Invalid remote asset metadata')

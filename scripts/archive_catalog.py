@@ -32,6 +32,7 @@ class Catalog:
         self.source, self.target, self.call, self.download = source, target, call, download
         self.base, _ = remote_archive.identity(source, target, call)
         self.candidates = {}
+        self.named_candidates = {}
         self.checked = {}
         self.rows = []
         self.rejected = 0
@@ -53,6 +54,12 @@ class Catalog:
                     name = asset.get('name', '')
                     if isinstance(name, str) and re.fullmatch(r'asset-[1-9][0-9]*-[1-9][0-9]*\.bin', name):
                         self.candidates.setdefault(name, []).append(row)
+                    elif remote_archive.safe_original_name(name):
+                        scoped = re.search(r'-r([1-9][0-9]*)(?:-a[1-9][0-9]*)?$', tag)
+                        if not scoped:
+                            raise ValueError('Named snapshot missing upstream release scope')
+                        bucket = self.named_candidates.setdefault(int(scoped[1]), {})
+                        bucket[row['id']] = row
             if len(rows) < 100:
                 break
         else:
@@ -62,7 +69,7 @@ class Catalog:
             raise ValueError('Remote catalog exceeds 500 releases; manual inventory required')
 
     def has_candidates(self, rid, aid):
-        return bool(self.candidates.get('asset-%d-%d.bin' % (rid, aid)))
+        return bool(self.candidates.get('asset-%d-%d.bin' % (rid, aid)) or self.named_candidates.get(rid))
 
     def inspect(self, row):
         rid, tag = row['id'], row['tag_name']
@@ -95,15 +102,17 @@ class Catalog:
         if len(data['files']) > 99 or not isinstance(data.get('releases'), list):
             raise ValueError('Invalid remote manifest structure')
         release_ids = {r.get('id') for r in data['releases'] if isinstance(r, dict)}
-        verified = {}
+        remote_archive.validate_names(data['files'])
+        verified, physical = {}, set()
         for item in data['files']:
             path = item['path']
-            name = remote_archive.flat_name(path)
+            name = remote_archive.stored_name(item)
+            canonical = remote_archive.flat_name(path)
             _, release_id, asset_id = path.split('/')
             release_id, asset_id = int(release_id), int(asset_id)
             sha, n = item['sha256'], item['size']
             original = item.get('asset')
-            if (name in verified or release_id not in release_ids or not isinstance(sha, str)
+            if (canonical in verified or release_id not in release_ids or not isinstance(sha, str)
                     or not SHA.fullmatch(sha) or type(n) is not int or n < 0
                     or not isinstance(original, dict) or original.get('id') != asset_id
                     or original.get('size') != n):
@@ -111,11 +120,12 @@ class Catalog:
             remote = by_name.get(name, {})
             if remote.get('state') != 'uploaded' or remote.get('size') != n or remote.get('digest') != 'sha256:' + sha:
                 raise ValueError('Remote asset digest or size mismatch')
-            verified[name] = {'release_id': release_id, 'asset_id': asset_id, 'size': n, 'sha256': sha,
+            physical.add(name)
+            verified[canonical] = {'release_id': release_id, 'asset_id': asset_id, 'size': n, 'sha256': sha,
                               'archive_release_id': rid, 'archive_tag': tag,
                               'archive_asset_id': remote.get('id'),
                               'url': 'https://github.com/OpenSource-Vault/' + self.target + '/releases/tag/' + tag}
-        if set(by_name) != set(verified) | {'manifest.json'}:
+        if set(by_name) != physical | {'manifest.json'}:
             raise ValueError('Remote archive contains unexpected or missing assets')
         self.checked[rid] = verified
         return verified
@@ -131,7 +141,9 @@ class Catalog:
         if not isinstance(digest, str) or not SHA.fullmatch(digest):
             raise ValueError('Invalid comparison digest')
         name = 'asset-%d-%d.bin' % (rid, aid)
-        for row in self.candidates.get(name, []):
+        candidates = {r['id']:r for r in self.candidates.get(name, [])}
+        candidates.update(self.named_candidates.get(rid, {}))
+        for row in candidates.values():
             # Network errors are not absence: propagate. Invalid archives are not reused.
             try:
                 item = self.inspect(row).get(name)

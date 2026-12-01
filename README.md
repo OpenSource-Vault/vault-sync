@@ -10,7 +10,7 @@
 ![Git](https://img.shields.io/badge/Git-non--force-526d60?style=flat-square)
 ![Integrity](https://img.shields.io/badge/integrity-SHA--256-526d60?style=flat-square)
 
-[管理网站](https://repovault.abyssinian-pulsar.workers.dev/) · [镜像任务](.github/workflows/manual-mirror.yml) · [发行归档](.github/workflows/release-archive.yml) · [统一验收](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-ACCEPTANCE.md)
+[管理网站](https://repovault.abyssinian-pulsar.workers.dev/) · [镜像任务](.github/workflows/manual-mirror.yml) · [发行归档](.github/workflows/release-archive.yml) · [核心验收](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-ACCEPTANCE.md) · [最新综合验收 PR](https://github.com/OpenSource-Vault/repovault/pull/13)
 
 </div>
 
@@ -123,3 +123,8 @@ vault-sync/
 ---
 
 [RepoVault](https://github.com/OpenSource-Vault/repovault) · [OpenSource Index](https://github.com/OpenSource-Vault/opensource-index) · [OpenSource-Vault](https://github.com/OpenSource-Vault)
+
+
+## 与 RepoVault v1.2 系列协同
+
+管理端新增批量串行备份、队列控制、周期检查及最近成功归档核验（PR #9–#12 已合并）。Vault Sync 继续负责真实 Git 推送、发行附件下载、SHA-256 复用与独立恢复；不需更换执行器或扩大 Token 权限。自动补备最多核验最近批次的8个关联归档，不保证全部历史版本覆盖。已确认失败可保留证据并由管理端安全跳过；不确定请求不得重新派发。真实补备与完整覆盖仍需单独验证，执行器本次仅更新文档，未改变版本或触发工作流。[综合验收候选](https://github.com/OpenSource-Vault/repovault/pull/13)。

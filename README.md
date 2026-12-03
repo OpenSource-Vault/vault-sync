@@ -1,5 +1,8 @@
 <div align="center">
 
+> 最终封存与恢复开发以 [统一交接指南](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-HANDOVER-2.0.md) 为准；下面保留历史说明，不代表全部验收。
+
+
 <img src="docs/assets/vault-sync-banner.svg" width="100%" alt="Vault Sync — 独立镜像与核验归档">
 
 # Vault Sync · 独立备份执行器
@@ -158,3 +161,8 @@ RepoVault [PR #26](https://github.com/OpenSource-Vault/repovault/pull/26) 使用
 ## v1.8 / v1.9 联合维护候选
 
 管理端只读维护报告汇总现有任务与额度、工作流读取；不触发工作流、不推送、不恢复，不把本地成功记录当作实际 Git/发行附件字节恢复。原执行器、权限、任务及调度不变；隔离恢复需单独授权和运行 ID 证据。[维护合同](https://github.com/OpenSource-Vault/repovault/blob/main/docs/MAINTENANCE-1.9.md)。
+
+
+## v2.0 最终封存
+
+统一交接与恢复开发入口：[RepoVault 最终交接](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FINAL-HANDOVER-2.0.md)、[当前验收](https://github.com/OpenSource-Vault/repovault/blob/main/docs/ACCEPTANCE-2.0.0.md)。42 项回归通过；现有执行器、工作流、权限及任务保持。历史恢复抽样与当前实际恢复证据分离，不自动派发恢复、不扩大权限；私有目标身份、Git refs、发行文件字节、既有容量及 LFS 边界必须遵循原工作流。暂停新增功能，已授权任务继续运行。

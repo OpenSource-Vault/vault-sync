@@ -133,3 +133,8 @@ vault-sync/
 ## 本轮开发冻结
 
 后续以 RepoVault 的 [最终开发计划](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FUTURE-PLAN.md) 为准。本仓库保持现有职责、数据及授权，暂不启动新功能。正式发行状态以 [RepoVault Releases](https://github.com/OpenSource-Vault/repovault/releases) 实际记录为准。
+
+
+## v1.3.1 · 管理端项目索引协同
+
+RepoVault [PR #26](https://github.com/OpenSource-Vault/repovault/pull/26) 使用现有成功任务记录生成分类目录、镜像与 Releases 入口及归档时间；目录不是文件覆盖率或实时可恢复证明。Vault Sync 的实际 Git/附件核验、执行器、权限、队列和调度均不变。此次只更新协同文档，不派发备份或发布执行器版本。详见 [管理端验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/ACCEPTANCE-1.3.1.md)。

@@ -153,3 +153,8 @@ RepoVault [PR #26](https://github.com/OpenSource-Vault/repovault/pull/26) 使用
 ## v1.7.0 · iOS 协同与长期验收
 
 管理端 iOS RC2 已发布，RC3 为收尾候选；原生 App 不持有执行器 Token，不直接触发工作流，不改变授权、定时任务、额度及恢复门槛。退出 App 不停止已授权的服务器任务。真实续备、字节恢复及 LFS 边界依然分别核验，不以客户端编译成功代替。统一路线图及验收：[FUTURE-PLAN](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FUTURE-PLAN.md)、[iOS 验收](https://github.com/OpenSource-Vault/repovault/blob/main/docs/ACCEPTANCE-1.7.0.md)。
+
+
+## v1.8 / v1.9 联合维护候选
+
+管理端只读维护报告汇总现有任务与额度、工作流读取；不触发工作流、不推送、不恢复，不把本地成功记录当作实际 Git/发行附件字节恢复。原执行器、权限、任务及调度不变；隔离恢复需单独授权和运行 ID 证据。[维护合同](https://github.com/OpenSource-Vault/repovault/blob/main/docs/MAINTENANCE-1.9.md)。

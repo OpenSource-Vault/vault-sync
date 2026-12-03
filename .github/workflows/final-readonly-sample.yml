@@ -1,0 +1,59 @@
+name: v2.0 final read-only historical recovery sample
+on:
+  push:
+    branches: [acceptance/v2.0-readonly-recovery]
+    paths: ['.github/workflows/final-readonly-sample.yml']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GIT_TERMINAL_PROMPT: "0"
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check exact private mirror identity
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+          SOURCE: xanerix/guoapp
+          TARGET: mirror-xanerix-guoapp-bf363d38248d322c
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE" =~ ^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_.-]{1,100}$ ]]
+          [[ "${SOURCE#*/}" != "." && "${SOURCE#*/}" != ".." ]]
+          stem=${SOURCE/\//-}
+          suffix=$(printf '%s' "$SOURCE" | sha256sum | cut -c1-16)
+          [[ "$TARGET" == "mirror-${stem:0:70}-$suffix" ]]
+          [[ "$SOURCE" != "opensource-vault/$TARGET" ]]
+          gh api "repos/OpenSource-Vault/$TARGET" | jq -e --arg marker "RepoVault source: $SOURCE" --arg full "opensource-vault/$TARGET" '.private == true and .fork == false and .archived == false and .disabled == false and (.full_name | ascii_downcase) == $full and .description == $marker' >/dev/null
+          gh api "repos/OpenSource-Vault/$TARGET/actions/permissions" | jq -e '.enabled == false' >/dev/null
+          gh auth setup-git --hostname github.com
+          git -c protocol.file.allow=never clone --mirror -- "https://github.com/OpenSource-Vault/$TARGET.git" "$RUNNER_TEMP/recovery.git"
+      - name: Verify Git objects and branch/tag refs offline
+        run: |
+          set -euo pipefail
+          git -C "$RUNNER_TEMP/recovery.git" fsck --full
+          git -C "$RUNNER_TEMP/recovery.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags > "$RUNNER_TEMP/recovery-refs"
+          test -s "$RUNNER_TEMP/recovery-refs"
+          git -C "$RUNNER_TEMP/recovery.git" config --remove-section remote.origin
+          git -c protocol.file.allow=always clone --mirror --no-local -- "$RUNNER_TEMP/recovery.git" "$RUNNER_TEMP/offline-restored.git"
+          git -C "$RUNNER_TEMP/offline-restored.git" config --remove-section remote.origin
+          git -C "$RUNNER_TEMP/offline-restored.git" fsck --full
+          git -C "$RUNNER_TEMP/offline-restored.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags | cmp - "$RUNNER_TEMP/recovery-refs"
+          echo "Private mirror restored without upstream; verified $(wc -l < "$RUNNER_TEMP/recovery-refs") branch/tag refs." >> "$GITHUB_STEP_SUMMARY"
+      - name: Test recovery safeguards
+        run: python3 -m unittest discover -s tests -v
+      - name: Restore from private archive and verify every byte
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+          SOURCE: xanerix/guoapp
+          TARGET: mirror-xanerix-guoapp-bf363d38248d322c
+          TAG: repovault-archive-46369035805-1-r444400764-a744159520
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          python3 scripts/release_recovery.py "$SOURCE" "$TARGET" "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"

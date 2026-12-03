@@ -138,3 +138,8 @@ vault-sync/
 ## v1.3.1 · 管理端项目索引协同
 
 RepoVault [PR #26](https://github.com/OpenSource-Vault/repovault/pull/26) 使用现有成功任务记录生成分类目录、镜像与 Releases 入口及归档时间；目录不是文件覆盖率或实时可恢复证明。Vault Sync 的实际 Git/附件核验、执行器、权限、队列和调度均不变。此次只更新协同文档，不派发备份或发布执行器版本。详见 [管理端验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/ACCEPTANCE-1.3.1.md)。
+
+
+## v1.4 / v1.5 联合候选 · 执行权限边界
+
+[RepoVault PR #28](https://github.com/OpenSource-Vault/repovault/pull/28) 增加 AI 公开资料整理及独立私人知识库。AI 草稿和知识库不调用 Vault Sync，不调整备份授权、额度、调度、远端写入或执行器；原 Git 与发行附件恢复核验机制保持不变。用户确认的分类标签不改变保存方式或任务状态。详见管理端 [验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/ACCEPTANCE-1.5.0.md)。

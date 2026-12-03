@@ -148,3 +148,8 @@ RepoVault [PR #26](https://github.com/OpenSource-Vault/repovault/pull/26) 使用
 ## v1.6.0 · 独立恢复运行证据
 
 手工恢复工作流运行标题绑定恢复类型、原项目、私有镜像及发行归档 tag。RepoVault 可按运行 ID 核对 main 的准确工作流、项目范围、运行尝试及成功步骤；旧标题运行仍通过原日志人工核实。历史成功不是当前完整覆盖证明。恢复脚本、512 MiB 限制、私有身份检查、工作流权限与手工触发保持不变。不启用自动恢复、不新增凭据或付费服务。
+
+
+## v1.7.0 · iOS 协同与长期验收
+
+管理端 iOS RC2 已发布，RC3 为收尾候选；原生 App 不持有执行器 Token，不直接触发工作流，不改变授权、定时任务、额度及恢复门槛。退出 App 不停止已授权的服务器任务。真实续备、字节恢复及 LFS 边界依然分别核验，不以客户端编译成功代替。统一路线图及验收：[FUTURE-PLAN](https://github.com/OpenSource-Vault/repovault/blob/main/docs/FUTURE-PLAN.md)、[iOS 验收](https://github.com/OpenSource-Vault/repovault/blob/main/docs/ACCEPTANCE-1.7.0.md)。

@@ -1,5 +1,5 @@
 name: Verify independent Release recovery
-run-name: RepoVault attachment recovery
+run-name: RepoVault recovery release ${{ inputs.source }} ${{ inputs.target }} ${{ inputs.tag }}
 on:
   workflow_dispatch:
     inputs:

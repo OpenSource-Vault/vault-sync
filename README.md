@@ -143,3 +143,8 @@ RepoVault [PR #26](https://github.com/OpenSource-Vault/repovault/pull/26) 使用
 ## v1.4 / v1.5 联合候选 · 执行权限边界
 
 [RepoVault PR #28](https://github.com/OpenSource-Vault/repovault/pull/28) 增加 AI 公开资料整理及独立私人知识库。AI 草稿和知识库不调用 Vault Sync，不调整备份授权、额度、调度、远端写入或执行器；原 Git 与发行附件恢复核验机制保持不变。用户确认的分类标签不改变保存方式或任务状态。详见管理端 [验收报告](https://github.com/OpenSource-Vault/repovault/blob/main/docs/ACCEPTANCE-1.5.0.md)。
+
+
+## v1.6.0 · 独立恢复运行证据
+
+手工恢复工作流运行标题绑定恢复类型、原项目、私有镜像及发行归档 tag。RepoVault 可按运行 ID 核对 main 的准确工作流、项目范围、运行尝试及成功步骤；旧标题运行仍通过原日志人工核实。历史成功不是当前完整覆盖证明。恢复脚本、512 MiB 限制、私有身份检查、工作流权限与手工触发保持不变。不启用自动恢复、不新增凭据或付费服务。

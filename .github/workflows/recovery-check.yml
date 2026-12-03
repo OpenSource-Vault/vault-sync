@@ -1,5 +1,5 @@
 name: Verify independent mirror recovery
-run-name: RepoVault recovery check
+run-name: RepoVault recovery git ${{ inputs.source }} ${{ inputs.target }}
 on:
   workflow_dispatch:
     inputs:

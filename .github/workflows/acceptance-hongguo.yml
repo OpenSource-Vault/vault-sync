@@ -1,0 +1,30 @@
+name: v1.2.6 read-only Hongguo recovery acceptance
+on:
+  push:
+    branches: [acceptance/v1.2.6-hongguo-recovery]
+    paths: ['.github/workflows/acceptance-hongguo.yml']
+permissions:
+  contents: read
+concurrency:
+  group: vault-release-recovery
+  cancel-in-progress: false
+jobs:
+  recovery:
+    if: ${{ github.repository == 'OpenSource-Vault/vault-sync' && github.ref == 'refs/heads/acceptance/v1.2.6-hongguo-recovery' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run existing recovery safeguards
+        run: python3 -m unittest discover -s tests -v
+      - name: Restore legacy and original-name IPA bytes from private mirror only
+        env:
+          GH_TOKEN: ${{ secrets.VAULT_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          for tag in repovault-archive-46635209903-1-r463252131 repovault-archive-46654465250-1-r462391526; do
+            python3 scripts/release_recovery.py a54731037/hongguo-ios-releases mirror-a54731037-hongguo-ios-releases-cf454a8d41c9ba45 "$tag" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

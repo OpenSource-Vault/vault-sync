@@ -161,3 +161,24 @@ class RemoteArchiveTests(unittest.TestCase):
         self.manifest['files'].append(b)
         with_original_names(self.manifest,self.tag+'-r1')
         self.assertEqual([stored_name(x) for x in self.manifest['files']],['asset-1-2.bin','asset-1-3.bin'])
+
+
+class VisibilityIdentityTests(unittest.TestCase):
+    def test_explicit_public_marker_and_fail_closed_on_visibility_drift(self):
+        from remote_archive import identity
+        source = 'example/project'
+        target = target_name(source)
+        marker = 'RepoVault source: ' + source
+        def check(private, description):
+            def call(path):
+                if path.endswith('/actions/permissions'):
+                    return {'enabled': False}
+                return {'full_name': 'OpenSource-Vault/' + target, 'private': private,
+                        'fork': False, 'archived': False, 'disabled': False, 'description': description}
+            return identity(source, target, call)
+        check(True, marker)
+        check(False, marker + '; visibility: public')
+        with self.assertRaises(ValueError):
+            check(False, marker)
+        with self.assertRaises(ValueError):
+            check(True, marker + '; visibility: public')

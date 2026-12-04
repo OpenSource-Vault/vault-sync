@@ -1,4 +1,4 @@
-"""Append-only private GitHub Release snapshots. No upstream code is executed."""
+"""Append-only protected GitHub Release snapshots. No upstream code is executed."""
 import argparse
 import hashlib
 import json
@@ -36,11 +36,13 @@ def identity(source, target, call=api):
         raise ValueError('Target identity mismatch')
     base = 'repos/OpenSource-Vault/' + target
     repo = call(base)
+    marker = 'RepoVault source: ' + source
+    authorized = ((repo.get('private') is True and repo.get('description') == marker)
+                  or (repo.get('private') is False and repo.get('description') == marker + '; visibility: public'))
     if (repo.get('full_name', '').lower() != ('OpenSource-Vault/' + target).lower()
-            or repo.get('private') is not True or repo.get('fork') is not False
-            or repo.get('archived') is not False or repo.get('disabled') is not False
-            or repo.get('description') != 'RepoVault source: ' + source):
-        raise ValueError('Target must be the exact independent private mirror')
+            or not authorized or repo.get('fork') is not False
+            or repo.get('archived') is not False or repo.get('disabled') is not False):
+        raise ValueError('Target must be the exact independent authorized mirror')
     if call(base + '/actions/permissions').get('enabled') is not False:
         raise ValueError('Target Actions must be disabled')
     return base, repo

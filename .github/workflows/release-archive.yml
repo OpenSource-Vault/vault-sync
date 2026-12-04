@@ -1,4 +1,4 @@
-name: Private Release archive
+name: Protected Release archive
 run-name: RepoVault archive ${{ inputs.request_id || 'manual' }}
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       target:
-        description: "Existing verified private mirror name"
+        description: "Existing verified mirror name"
         required: true
         type: string
       release_id:

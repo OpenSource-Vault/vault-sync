@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       target:
-        description: "Existing independent private mirror name"
+        description: "Existing independent mirror name"
         required: true
         type: string
 permissions: {}
@@ -36,7 +36,7 @@ jobs:
           suffix=$(printf '%s' "$SOURCE" | sha256sum | cut -c1-16)
           [[ "$TARGET" == "mirror-${stem:0:70}-$suffix" ]]
           [[ "$SOURCE" != "opensource-vault/$TARGET" ]]
-          gh api "repos/OpenSource-Vault/$TARGET" | jq -e --arg marker "RepoVault source: $SOURCE" --arg full "opensource-vault/$TARGET" '.private == true and .fork == false and .archived == false and .disabled == false and (.full_name | ascii_downcase) == $full and .description == $marker' >/dev/null
+          gh api "repos/OpenSource-Vault/$TARGET" | jq -e --arg marker "RepoVault source: $SOURCE" --arg full "opensource-vault/$TARGET" '((.private == true and .description == $marker) or (.private == false and .description == ($marker + "; visibility: public"))) and .fork == false and .archived == false and .disabled == false and (.full_name | ascii_downcase) == $full' >/dev/null
           gh api "repos/OpenSource-Vault/$TARGET/actions/permissions" | jq -e '.enabled == false' >/dev/null
           gh auth setup-git --hostname github.com
           git -c protocol.file.allow=never clone --mirror -- "https://github.com/OpenSource-Vault/$TARGET.git" "$RUNNER_TEMP/recovery.git"
@@ -51,4 +51,4 @@ jobs:
           git -C "$RUNNER_TEMP/offline-restored.git" config --remove-section remote.origin
           git -C "$RUNNER_TEMP/offline-restored.git" fsck --full
           git -C "$RUNNER_TEMP/offline-restored.git" for-each-ref --format='%(objectname) %(refname)' refs/heads refs/tags | cmp - "$RUNNER_TEMP/recovery-refs"
-          echo "Private mirror restored without upstream; verified $(wc -l < "$RUNNER_TEMP/recovery-refs") branch/tag refs." >> "$GITHUB_STEP_SUMMARY"
+          echo "Independent mirror restored without upstream; verified $(wc -l < "$RUNNER_TEMP/recovery-refs") branch/tag refs." >> "$GITHUB_STEP_SUMMARY"
